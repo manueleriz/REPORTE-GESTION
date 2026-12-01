@@ -1797,6 +1797,13 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
           <button class="btn primary" id="pbGo">Buscar</button><span class="muted" style="font-size:12px" id="pbMsg"></span></div>
         <div id="pbOut"></div>
       </div>
+      <div class="panel" id="sdPanel">
+        <div class="panel-h"><h2 id="sdT">Stock por día y UU que llegaron</h2><span class="note" id="sdNote"></span></div>
+        <div style="padding:8px 14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px;min-width:40px">Mes:</span><div class="seg" id="sdMes" style="flex-wrap:wrap"></div></div>
+        <div class="tbl-wrap" style="max-height:none"><table id="sdTbl" class="stbl" style="font-size:12px"></table></div>
+        <div id="sdDetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="sdDetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
+          <div class="tbl-wrap" style="max-height:none"><table id="sdDet" class="stbl"></table></div></div>
+      </div>
       <div class="comp-grid">
         <div class="panel">
           <div class="panel-h"><h2>Stock por status</h2><span class="note">Status logístico × status venta · en verde el stock que cuenta para el MOS</span></div>
@@ -6677,7 +6684,7 @@ const CORE = (() => {
   $('evoYr').onclick = e => { const b = e.target.closest('button'); if (!b) return; evoYr = b.dataset.g; renderEvo(); };
 
 
-  function renderTab() { renderAlerts(); if (TAB === 'evo') { renderEvo(); } else if (TAB === 'prod') renderProd(); else if (TAB === 'comp') { renderComp(); try { renderDpsV(); } catch (e) { console.warn('dpsV', e); } } else if (TAB === 'emb') renderEmb(); else if (TAB === 'lds') { renderLds(); try { renderLdsMad(); } catch (e) { console.warn('ldsMad', e); } } else if (TAB === 'gld') renderGld(); else if (TAB === 'vpp') renderVpp(); else if (TAB === 'nvpp') renderNvpp(); else if (TAB === 'shr') renderShr(); else if (TAB === 'amc') renderAmc(); else if (TAB === 'asc' || TAB === 'ren') renderCart(); else if (TAB === 'cemp') renderCemp(); else if (TAB === 'nps') renderNps(); else if (TAB === 'rej') renderRej(); else if (TAB === 'plan') { try { renderPlan(); } catch (e) { console.warn('plan', e); } } else if (TAB === 'pmk') renderPmk(); else if (TAB === 'nue') renderNue(); else if (TAB === 'rent') renderRent(); else if (TAB === 'ven') renderVen(); else if (TAB === 'abs') renderAbs(); else if (TAB === 'ppr') renderPpr(); else if (TAB === 'ict') renderIct(); else if (TAB === 'cdg') renderCdg(); else if (TAB === 'per') renderPer(); else if (TAB === 'fi') renderFi(); else if (TAB === 'gp') renderGp(); else if (TAB === 'prd') renderPrd(); else if (TAB === 'stk') renderStk(); else if (TAB === 'bstk') renderBstk(); else if (TAB === 'mix') renderMix(); else if (TAB === 'mgn') { renderMgn(); renderTestcar(); } else if (TAB === 'sem') renderSem(); else if (TAB === 'dif') renderDif(); else { renderAlerts(); renderChart(); } }
+  function renderTab() { renderAlerts(); if (TAB === 'evo') { renderEvo(); } else if (TAB === 'prod') renderProd(); else if (TAB === 'comp') { renderComp(); try { renderDpsV(); } catch (e) { console.warn('dpsV', e); } } else if (TAB === 'emb') renderEmb(); else if (TAB === 'lds') { renderLds(); try { renderLdsMad(); } catch (e) { console.warn('ldsMad', e); } } else if (TAB === 'gld') renderGld(); else if (TAB === 'vpp') renderVpp(); else if (TAB === 'nvpp') renderNvpp(); else if (TAB === 'shr') renderShr(); else if (TAB === 'amc') renderAmc(); else if (TAB === 'asc' || TAB === 'ren') renderCart(); else if (TAB === 'cemp') renderCemp(); else if (TAB === 'nps') renderNps(); else if (TAB === 'rej') renderRej(); else if (TAB === 'plan') { try { renderPlan(); } catch (e) { console.warn('plan', e); } } else if (TAB === 'pmk') renderPmk(); else if (TAB === 'nue') renderNue(); else if (TAB === 'rent') renderRent(); else if (TAB === 'ven') renderVen(); else if (TAB === 'abs') renderAbs(); else if (TAB === 'ppr') renderPpr(); else if (TAB === 'ict') renderIct(); else if (TAB === 'cdg') renderCdg(); else if (TAB === 'per') renderPer(); else if (TAB === 'fi') renderFi(); else if (TAB === 'gp') renderGp(); else if (TAB === 'prd') renderPrd(); else if (TAB === 'stk') { renderStk(); try { renderStkDia(); } catch (e) { console.warn('stock por día', e); } } else if (TAB === 'bstk') renderBstk(); else if (TAB === 'mix') renderMix(); else if (TAB === 'mgn') { renderMgn(); renderTestcar(); } else if (TAB === 'sem') renderSem(); else if (TAB === 'dif') renderDif(); else { renderAlerts(); renderChart(); } }
 
   // ---------- Incentivos EEVV (Plan Comercial Vertical Usados, octubre 2026; carpeta 14 PLAN COMERCIAL) ----------
   const ICT_TR = [[10, 90000], [9, 60000], [8, 40000], [7, 30000]];   // UU vendidas → monto unitario (aplica a todas las UU)
@@ -9078,6 +9085,45 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
   }
   const STK_OPEN = new Set();
   // ---------- Buscador de patente (Manuel 24-11): días en cada sucursal según el historial de fotos de inventario (detalle_inventario_*) ----------
+  /* Manuel 01-12: stock de cada día por sucursal según las fotos diarias de inventario (detalle_inventario_*), sólo UU EN SUCURSAL con status
+     Disponible o Reservado, y las UU que llegaron ese día (están en el stock de la sucursal y no estaban en la foto anterior). */
+  const SD = { mes: null, sel: null };
+  function renderStkDia() {
+    const ST = MODEL.invSt || {}, FK = (MODEL.invFk || []).slice().sort((a, b) => a - b); if (!FK.length) { $('sdPanel').hidden = true; return; } $('sdPanel').hidden = false;
+    const nC = v => String(v || '').toUpperCase().replace(/^USADOS\s+/, '').replace(/\s+/g, ' ').trim(), CS = new Map(), PM = new Map(), pN = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    for (const u of [...(MODEL.invAll || []), ...(MODEL.inventario || []), ...(MODEL.invOtr || [])]) { if (u.con && u.s) CS.set(nC(u.con), u.s); if (u.pat && !PM.has(pN(u.pat))) PM.set(pN(u.pat), u); }
+    const ok = okSucIds(), sOf = con => CS.get(nC(con)) || null, inStk = e => e && e[1] === 'EN SUCURSAL' && (e[2] === 'DISPONIBLE' || e[2] === 'RESERVADO');
+    const meses = [...new Set(FK.map(k => Math.floor(k / 100)))]; if (!SD.mes || !meses.includes(SD.mes)) SD.mes = meses[meses.length - 1];
+    const MES = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    $('sdMes').innerHTML = meses.map(x => `<button data-g="${x}" class="${x === SD.mes ? 'on' : ''}">${MES[x % 100]} ${Math.floor(x / 100)}</button>`).join('');
+    $('sdMes').onclick = e => { const b = e.target.closest('button'); if (!b) return; SD.mes = +b.dataset.g; SD.sel = null; renderStkDia(); };
+    const iMes = FK.map((k, i) => [k, i]).filter(([k]) => Math.floor(k / 100) === SD.mes), days = iMes.map(x => x[0]);
+    /* estado de cada patente en cada foto (el historial sólo guarda los cambios) */
+    const stAt = (H, k) => { let e = null; for (const x of H) { if (x[0] <= k) e = x; else break; } return e; };
+    const C = {}, add = (s, k, t, o) => { const g = C[s] || (C[s] = {}), c = g[k] || (g[k] = { st: [], in: [] }); c[t].push(o); };
+    for (const [p, H] of Object.entries(ST)) {
+      for (const [k, i] of iMes) { const e = stAt(H, k); if (!inStk(e)) continue; const s = sOf(e[3]); if (!s || !ok.has(s)) continue;
+        const pk = i > 0 ? FK[i - 1] : null, ep = pk ? stAt(H, pk) : null, antes = ep && inStk(ep) ? sOf(ep[3]) : null;
+        const u = PM.get(p) || {}, o = { p, s, k, sv: e[2], ma: u.ma || '', mo: u.mo || '', an: u.an || '', dps: u.dps, de: !pk ? '' : !ep || !ep[1] ? 'No estaba en inventario' : inStk(ep) ? 'Stock ' + (sOf(ep[3]) || ep[3]) : `${ep[1].charAt(0) + ep[1].slice(1).toLowerCase()} · ${sOf(ep[3]) || ep[3] || '—'}` };
+        add(s, k, 'st', o); if (pk && antes !== s) add(s, k, 'in', o); } }
+    const SS = Object.keys(C).sort((a, b) => a.localeCompare(b, 'es')), fd = k => `${k % 100}`, wd = k => 'DLMMJVS'[new Date(Date.UTC(Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100)).getUTCDay()];
+    const sel = SD.sel, lk = (s, k, t, n, html) => n ? `<a href="#" class="sdc" data-s="${esc(s)}" data-k="${k}" data-t="${t}" style="color:inherit;text-decoration:underline dotted;${sel && sel.s === s && sel.k === k && sel.t === t ? 'outline:2px solid var(--s-line);outline-offset:1px;' : ''}">${html}</a>` : '';
+    const cell = (s, k, c) => { const st = c ? c.st.length : 0, n = c ? c.in.length : 0; return `<td class="num" style="padding:4px 5px;line-height:1.25">${st ? lk(s, k, 'st', st, `<b>${st}</b>`) : '<span class="muted">0</span>'}${n ? `<br>${lk(s, k, 'in', n, `<span style="color:var(--good);font-size:11px">+${n}</span>`)}` : ''}</td>`; };
+    const TT = {}; for (const s of SS) for (const k of days) { const c = C[s][k]; if (!c) continue; const t = TT[k] || (TT[k] = { st: [], in: [] }); t.st.push(...c.st); t.in.push(...c.in); }
+    const totIn = s => days.reduce((t, k) => t + ((C[s][k] && C[s][k].in.length) || 0), 0);
+    $('sdTbl').innerHTML = `<thead><tr><th style="text-align:left">Sucursal</th>${days.map(k => `<th style="padding:4px 5px;text-align:center">${wd(k)}<br>${fd(k)}</th>`).join('')}<th title="UU que llegaron en el mes">Llegadas mes</th></tr></thead><tbody>` +
+      SS.map(s => `<tr class="l2"><td style="text-align:left;white-space:nowrap"><b>${esc(s)}</b></td>${days.map(k => cell(s, k, C[s][k])).join('')}<td class="num">${lk(s, 'mes', 'in', totIn(s), `<b style="color:var(--good)">+${totIn(s)}</b>`) || '<span class="muted">0</span>'}</td></tr>`).join('') +
+      `<tr class="tot"><td style="text-align:left"><b>Total</b></td>${days.map(k => cell('Total', k, TT[k])).join('')}<td class="num">${(() => { const n = SS.reduce((t, s) => t + totIn(s), 0); return lk('Total', 'mes', 'in', n, `<b style="color:var(--good)">+${n}</b>`) || '0'; })()}</td></tr></tbody>`;
+    $('sdNote').textContent = `Fotos diarias de inventario (detalle_inventario_*) · stock = UU con Status Logístico EN SUCURSAL y Status Venta Disponible o Reservado · +n (verde) = UU que llegaron ese día: están en el stock de la sucursal y en la foto anterior no estaban (venían de tránsito, taller, otra sucursal o no estaban en inventario) · clic en un número para ver las UU`;
+    $('sdTbl').onclick = e => { const a = e.target.closest('a.sdc'); if (!a) return; e.preventDefault(); const nv = { s: a.dataset.s, k: a.dataset.k, t: a.dataset.t }; SD.sel = sel && sel.s === nv.s && sel.k === nv.k && sel.t === nv.t ? null : nv; renderStkDia(); };
+    let D = [];
+    if (sel) { const ss = sel.s === 'Total' ? SS : [sel.s], ks = sel.k === 'mes' ? days : [+sel.k]; for (const s of ss) for (const k of ks) { const c = C[s] && C[s][k]; if (c) D.push(...c[sel.t]); } }
+    $('sdDetBox').hidden = !D.length;
+    if (D.length) { $('sdDetT').textContent = `${sel.t === 'in' ? 'UU que llegaron' : 'Stock'} · ${sel.s === 'Total' ? 'todas las sucursales' : sel.s} · ${sel.k === 'mes' ? MES[SD.mes % 100] + ' ' + Math.floor(SD.mes / 100) : fd(+sel.k) + '-' + Math.floor(+sel.k / 100) % 100} (${D.length})`;
+      sortTable($('sdDet'), 'sddet', [{ k: 'k', t: 'Día', f: o => `${o.k % 100}-${Math.floor(o.k / 100) % 100}` }, { k: 's', t: 'Sucursal', l: 1, f: o => esc(o.s) }, { k: 'p', t: 'Patente', l: 1, f: o => `<b>${esc(o.p)}</b>` },
+        { k: 'ma', t: 'Marca', l: 1, f: o => esc(o.ma) }, { k: 'mo', t: 'Modelo', l: 1, f: o => esc(o.mo) }, { k: 'an', t: 'Año', f: o => o.an ? String(o.an) : '—' }, { k: 'sv', t: 'Status venta', l: 1, f: o => esc(o.sv.charAt(0) + o.sv.slice(1).toLowerCase()) },
+        { k: 'de', t: 'Foto anterior', l: 1, f: o => esc(o.de || '—') }], D, null, { k: 'k', asc: true }, { onSort: () => renderStkDia() }); }
+  }
   function buscaPat() {
     const pN = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), q = pN($('pbIn').value), out = $('pbOut');
     if (!q) { out.innerHTML = ''; $('pbMsg').textContent = ''; return; }
