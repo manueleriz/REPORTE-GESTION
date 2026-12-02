@@ -2873,11 +2873,12 @@ const CORE = (() => {
          Descargado los primeros 5 días del mes con un cierre_digital_detalle_ventas del mismo día cuyas Fecha son todas del mes anterior
          = cierre del mes anterior (Pulso muestra el mes que terminó). Los diarios guardan la foto de su día de carga (fd) para el filtro de día. */
       const stampOf = f => { const mm = (f.name || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/); return mm ? +mm[1] * 1e4 + +mm[2] * 100 + +mm[3] : 0; };
-      const vtaYm = {}; for (const f of files.cierreVtas || []) { const st = stampOf(f); if (!st) continue;
-        try { let mx = 0; for (const r of parseCSV(decodeText(f.buf))) { const fv = String(getCol(r, 'Fecha') ?? '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (fv) mx = Math.max(mx, +fv[1] * 100 + +fv[2]); } if (mx) vtaYm[st] = Math.max(vtaYm[st] || 0, mx); } catch (e) { } }
+      const sufOf = f => String(f.name || '').toLowerCase().replace(/^cierre[ _-]?digital[ _-]?(detalle[ _-]?ventas|ejecutivo|marca)[ _-]?/, '').replace(/\s+/g, ' ').trim();   /* Manuel 02-12: "…_2026-12-02.csv" (noviembre) y "…_2026-12-02 (1).csv" (diciembre) el mismo día */
+      const vtaSuf = {}, vtaYm = {}; for (const f of files.cierreVtas || []) { const st = stampOf(f); if (!st) continue;
+        try { let mx = 0; for (const r of parseCSV(decodeText(f.buf))) { const fv = String(getCol(r, 'Fecha') ?? '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (fv) mx = Math.max(mx, +fv[1] * 100 + +fv[2]); } if (mx) { vtaYm[st] = Math.max(vtaYm[st] || 0, mx); vtaSuf[sufOf(f)] = Math.max(vtaSuf[sufOf(f)] || 0, mx); } } catch (e) { } }
       const fdate = f => { const st = stampOf(f); if (!st) return null; let y = Math.floor(st / 1e4), m = Math.floor(st / 100) % 100; const d = st % 100;
         const ci = /\d{4}-\d{1,2}-\d{1,2}.*cierre/i.test(f.name || ''), pk = m === 1 ? (y - 1) * 100 + 12 : y * 100 + m - 1;
-        const prev = d <= 5 && !!vtaYm[st] && vtaYm[st] <= pk; if (prev) { y = Math.floor(pk / 100); m = pk % 100; }
+        const vy = vtaSuf[sufOf(f)] || vtaYm[st], prev = d <= 5 && !!vy && vy <= pk; if (prev) { y = Math.floor(pk / 100); m = pk % 100; }
         const cl = ci || prev, fd = cl ? dim(y, m) : Math.min(d, dim(y, m));
         return { y, m, d: fd, fd, cl, ord: (ci ? 2e15 : 0) + fd * 1e13 + (f.mod || 0) }; };
       const pick = list => {   // {ym: {tienda: [{d, fd, cl, ord, name, rows}, …]}}
