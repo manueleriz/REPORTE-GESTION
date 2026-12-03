@@ -787,6 +787,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       <div class="panel">
         <div class="panel-h"><h2 id="pevT">Evolutivo del año por vendedor</h2><span class="note" id="pevNote"></span><div class="spacer" style="flex:1"></div>
           <div class="seg" id="pevVer"><button data-g="both" class="on">UU y %</button><button data-g="uu">Sólo UU</button><button data-g="pct">Sólo % participación</button></div></div>
+        <div style="padding:8px 14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">Meses (clic para sumar o quitar):</span><div class="seg" id="pevMes"></div></div>
         <div class="tbl-wrap"><table id="pevTbl" class="stbl"></table></div>
       </div>
     </div>
@@ -7531,10 +7532,18 @@ const CORE = (() => {
     try { renderProdEvo(P); } catch (e) { console.warn('evolutivo vendedor', e); }
   }
   // ---------- Evolutivo del año por vendedor: UU y % de participación en la venta de su sucursal (Manuel 19-11) ----------
-  let pevVer = 'both';
+  let pevVer = 'both', PEV_M = null;   /* PEV_M: meses elegidos (null = meses cerrados del año) */
   $('pevVer').onclick = e => { const b = e.target.closest('button'); if (!b) return; pevVer = b.dataset.g; [...$('pevVer').children].forEach(x => x.classList.toggle('on', x === b)); renderProd(); };
   function renderProdEvo(P) {
-    const md = MODEL.maxDate || { y: STATE.y, m: STATE.m }, Y = md.y, NM = md.m, MS = Array.from({ length: NM }, (_, i) => i + 1);
+    const md = MODEL.maxDate || { y: STATE.y, m: STATE.m }, Y = md.y, NM = md.m, MS0 = Array.from({ length: NM }, (_, i) => i + 1);
+    const MSC = NM > 1 ? MS0.filter(m => m < NM) : MS0, MS = PEV_M ? MS0.filter(m => PEV_M.has(m)) : MSC, NMS = MS.length || 1;
+    $('pevMes').innerHTML = `<button data-g="__c" class="${!PEV_M ? 'on' : ''}" title="Todos los meses cerrados (sin el mes en curso)">Meses cerrados</button><button data-g="__a" class="${PEV_M && PEV_M.size === MS0.length ? 'on' : ''}">Todo el año</button>` +
+      MS0.map(m => `<button data-g="${m}" class="${PEV_M && PEV_M.has(m) && PEV_M.size < MS0.length ? 'on' : ''}">${MES3[m - 1]}${m === NM ? ' *' : ''}</button>`).join('');
+    $('pevMes').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
+      if (g === '__c') PEV_M = null; else if (g === '__a') PEV_M = new Set(MS0); else { const k = +g; if (!PEV_M || PEV_M.size === MS0.length) PEV_M = new Set([k]); else { PEV_M.has(k) ? PEV_M.delete(k) : PEV_M.add(k); if (!PEV_M.size) PEV_M = null; } } renderProd(); };
+    /* productividad: UU ÷ meses elegidos; el vendedor que entró durante el año cuenta desde su primer mes con venta */
+    const nMv = A => { const f = MS0.find(m => (A[m] || 0) > 0); return f == null ? NMS : MS.filter(m => m >= f).length || NMS; };
+    const prodC = (u, n, bold) => `<td class="num" title="${fInt(u)} UU ÷ ${n} ${n === 1 ? 'mes' : 'meses'}">${bold ? '<b>' : ''}${nf1.format(u / (n || 1))}${bold ? '</b>' : ''}<span class="muted" style="font-size:10.5px"> /mes</span></td>`;
     const SL = P.sellers, SUCS = [...new Set(SL.map(o => o.suc))];
     const byV = {}, byS = {}, mine = new Set(SL.map(o => o.rut));
     for (const r of MODEL.sales) { if (r.y !== Y || r.src || !SUCS.includes(r.s)) continue;
@@ -7549,17 +7558,17 @@ const CORE = (() => {
       if (pevVer === 'uu') return `<td class="num">${u ? (bold ? `<b>${fInt(u)}</b>` : fInt(u)) : '<span class="muted">0</span>'}</td>`;
       if (pevVer === 'pct') return `<td class="num">${u || tot ? pS : '<span class="muted">·</span>'}</td>`;
       return `<td class="num" style="white-space:nowrap">${u ? `<b>${fInt(u)}</b>` : '<span class="muted">0</span>'} <span style="font-size:10.5px">${tot ? pS : ''}</span></td>`; };
-    let h = `<thead><tr><th style="text-align:left">Vendedor</th>${MS.map(m => `<th>${MES3[m - 1]}${m === NM ? '<span class="muted" style="font-size:10px"> *</span>' : ''}</th>`).join('')}<th style="border-left:2px solid var(--line)">Año</th></tr></thead><tbody>`;
+    let h = `<thead><tr><th style="text-align:left">Vendedor</th>${MS.map(m => `<th>${MES3[m - 1]}${m === NM ? '<span class="muted" style="font-size:10px"> *</span>' : ''}</th>`).join('')}<th style="border-left:2px solid var(--line)">${PEV_M ? 'Total meses elegidos' : 'Año'}</th><th title="UU promedio por mes de los meses elegidos (desde el primer mes con venta del vendedor)">Productividad</th></tr></thead><tbody>`;
     for (const sc of SUCS.sort((a, b) => sum(byS[b]) - sum(byS[a]))) { const ST = byS[sc];
-      if (SUCS.length > 1) h += `<tr class="l1"><td style="text-align:left"><b>${esc(sc)}</b></td>${MS.map(m => `<td class="num"><b>${fInt(ST[m])}</b></td>`).join('')}<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td></tr>`;
+      if (SUCS.length > 1) h += `<tr class="l1"><td style="text-align:left"><b>${esc(sc)}</b></td>${MS.map(m => `<td class="num"><b>${fInt(ST[m])}</b></td>`).join('')}<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td>${prodC(sum(ST), NMS, 1)}</tr>`;
       const V = SL.filter(o => o.suc === sc).sort((a, b) => sum(byV[b.rut]) - sum(byV[a.rut]));
       const oth = MS.map(m => (ST[m] || 0) - V.reduce((t, o) => t + (byV[o.rut][m] || 0), 0));
-      for (const o of V) { const A = byV[o.rut]; h += `<tr class="l2"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}">${esc(o.nombre)}</td>${MS.map(m => cell(A[m] || 0, ST[m] || 0)).join('')}${cell(sum(A), sum(ST), true).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}</tr>`; }
-      if (oth.some(x => x)) h += `<tr class="sub"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}" class="muted" title="Vendedores que ya no están, jefatura o ventas sin vendedor asignado">Otros / sin vendedor</td>${MS.map((m, i) => cell(oth[i], ST[m] || 0)).join('')}${cell(oth.reduce((t, x) => t + x, 0), sum(ST)).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}</tr>`;
-      if (SUCS.length === 1) h += `<tr class="tot"><td style="text-align:left"><b>Total ${esc(sc)}</b></td>${MS.map(m => `<td class="num"><b>${fInt(ST[m])}</b></td>`).join('')}<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td></tr>`; }
+      for (const o of V) { const A = byV[o.rut]; h += `<tr class="l2"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}">${esc(o.nombre)}</td>${MS.map(m => cell(A[m] || 0, ST[m] || 0)).join('')}${cell(sum(A), sum(ST), true).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}${prodC(sum(A), nMv(A), 1)}</tr>`; }
+      if (oth.some(x => x)) h += `<tr class="sub"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}" class="muted" title="Vendedores que ya no están, jefatura o ventas sin vendedor asignado">Otros / sin vendedor</td>${MS.map((m, i) => cell(oth[i], ST[m] || 0)).join('')}${cell(oth.reduce((t, x) => t + x, 0), sum(ST)).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}<td></td></tr>`;
+      if (SUCS.length === 1) h += `<tr class="tot"><td style="text-align:left"><b>Total ${esc(sc)}</b></td>${MS.map(m => `<td class="num"><b>${fInt(ST[m])}</b></td>`).join('')}<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td>${prodC(sum(ST), NMS, 1)}</tr>`; }
     $('pevTbl').innerHTML = h + '</tbody>';
     $('pevT').textContent = `Evolutivo ${Y} por vendedor · UU y % de participación en la venta de su sucursal`;
-    $('pevNote').textContent = `UU facturadas netas de NC por mes de factura (Quiter) · % = UU del vendedor ÷ UU de la sucursal en el mes · * ${MESES[NM - 1].toLowerCase()} en curso: facturadas + abiertas, como la columna "${MES3[NM - 1]} total" · verde ≥ 30 %, rojo < 15 % · respeta los filtros de zona y sucursal`;
+    $('pevNote').textContent = `UU facturadas netas de NC por mes de factura (Quiter) · % = UU del vendedor ÷ UU de la sucursal en el mes · * ${MESES[NM - 1].toLowerCase()} en curso: facturadas + abiertas, como la columna "${MES3[NM - 1]} total" · verde ≥ 30 %, rojo < 15 % · Productividad = UU ÷ meses elegidos (${MS.map(m => MES3[m - 1]).join(', ')}); si el vendedor empezó a vender después, desde su primer mes con venta · respeta los filtros de zona y sucursal`;
   }
 
 
