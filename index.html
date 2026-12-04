@@ -645,7 +645,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       <div class="legend" style="padding:6px 14px 0"><span><i style="background:var(--s-meta)"></i>Meta del mes</span><span><i style="background:color-mix(in srgb, var(--s-ventas) 40%, var(--surface));border:1.5px dashed var(--s-proy)"></i>Meta a la fecha (cómo deberíamos ir)</span><span><i style="background:var(--s-ventas)"></i>Ventas registradas (cómo vamos)</span></div>
       <div class="chart-box"><div id="fnChart"></div></div>
       <div class="tbl-wrap"><table id="fnTbl" class="stbl"></table></div>
-      <div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">Cruce de ventas: dashboard vs funnel</h2><span class="note" id="fnXNote"></span><div class="spacer" style="flex:1"></div><div class="seg" id="fnXCut"><button data-g="ayer" class="on">Al corte de ayer</button><button data-g="hoy">A hoy</button></div></div>
+      <div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">Cruce de ventas: dashboard vs funnel</h2><span class="note" id="fnXNote"></span><div class="spacer" style="flex:1"></div><div class="seg" id="fnXCut"><button data-g="ayer" class="on">Al corte de ayer</button><button data-g="hoy">A hoy</button></div><button class="btn" id="fnUpd" style="margin-left:8px" title="Vuelve a leer los Funnel de prospección desde su carpeta original (FUNNEL PROSPECCION)">⟳ Actualizar funnel</button></div>
       <div class="tbl-wrap"><table id="fnX" class="stbl"></table></div>
     </div>
 
@@ -5860,7 +5860,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -6122,6 +6122,72 @@ const CORE = (() => {
   const askDir = async (dir, ask) => { let p = await dir.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await dir.requestPermission({ mode: 'readwrite' });
     if (p !== 'granted') { const r = await dir.queryPermission({ mode: 'read' }); if (r === 'granted') return 'read'; if (ask) return (await dir.requestPermission({ mode: 'read' })) === 'granted' ? 'read' : null; return null; } return 'rw'; };
 
+  // ---- Funnel de prospección leído directo desde su carpeta (Manuel 04-12) ----
+  const FN_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const FN_CAN = new Set(['PISO', 'DIGITAL (LEADS)', 'ASC', 'RENOVACIONES', 'REFERIDOS', 'RRSS PROPIAS']);
+  async function fnDirHandle(pick) {
+    let d = await idb.get('funnelDir');
+    if (d && !pick) { let q = await d.queryPermission({ mode: 'read' }); if (q !== 'granted') q = await d.requestPermission({ mode: 'read' }); if (q === 'granted') return d; }
+    if (!window.showDirectoryPicker) throw new Error('Este navegador no permite leer carpetas: usa Chrome o Edge');
+    setStatus('Elige la carpeta <b>FUNNEL PROSPECCION</b> (dentro de "SEGUIMINETO DIARIO + CANALES PROSPECCION"). Queda recordada para las próximas veces.');
+    d = await window.showDirectoryPicker({ id: 'dash-funnel', mode: 'read' }); await idb.set('funnelDir', d); return d;
+  }
+  async function fnSub(dir, name) { const n = CORE.norm(name); for await (const [k, v] of dir.entries()) if (v.kind === 'directory' && CORE.norm(k) === n) return v; return null; }
+  async function fnReadFile(buf) {   // = leer() del script
+    const bk = await CORE.openXlsx(buf), num = v => typeof v === 'number' && isFinite(v) ? v : (v == null || v === '' ? 0 : (parseFloat(String(v).replace(',', '.')) || 0));
+    const shC = bk.sheets.find(s => CORE.norm(s.name) === CORE.norm('Configuración')), shI = bk.sheets.find(s => CORE.norm(s.name) === CORE.norm('Ingreso Diario'));
+    if (!shC || !shI) throw new Error('faltan las hojas Configuración / Ingreso Diario');
+    const C = await CORE.readGrid(bk, shC), cell = (r, c) => (C[r - 1] || [])[c];   // r = fila Excel (1..), c = columna (A = 0)
+    const suc = String(cell(5, 2) ?? '').trim(), out = { suc, meta: num(cell(7, 2)), ej: {}, canal: {}, dias: [] };
+    for (let r = 5; r <= 24; r++) { const e = cell(r, 4); if (typeof e === 'string' && e.trim()) out.ej[e.trim()] = num(cell(r, 5)); }
+    let nc = 0; for (let r = 14; r <= C.length; r++) { const c = cell(r, 1);
+      if (typeof c === 'string' && FN_CAN.has(c.trim().toUpperCase()) && typeof cell(r, 2) === 'number') { out.canal[c.trim().toUpperCase()] = { mix: num(cell(r, 2)), t: [3, 4, 5, 6, 7].map(k => num(cell(r, k))) }; if (++nc >= FN_CAN.size) break; } }
+    const I = await CORE.readGrid(bk, shI);
+    for (let i = 4; i < I.length; i++) { const r = I[i]; if (!r) continue; const f = r[0], e = String(r[1] ?? '').trim(), c = String(r[2] ?? '').trim().toUpperCase();
+      if (typeof f !== 'number' || f < 1 || !e || !c) continue; const dt = new Date(Math.round((f - 25569) * 864e5));
+      out.dias.push({ y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate(), e, c, v: [3, 4, 5, 6, 7, 8].map(k => num(r[k])) }); }
+    return out;
+  }
+  async function fnRefresh() {
+    const btn = $('fnUpd'); if (btn) btn.disabled = true;
+    try {
+      let dir = await fnDirHandle(false);
+      // se acepta FUNNEL PROSPECCION, su carpeta madre o directamente la carpeta de un mes
+      const hasMes = async d => { for await (const [k, v] of d.entries()) if (v.kind === 'directory' && /por sucursal/i.test(k)) return true; return false; };
+      if (!/por sucursal/i.test(dir.name) && !(await hasMes(dir))) { const f = await fnSub(dir, 'FUNNEL PROSPECCION'); if (f) dir = f; }
+      const now = new Date(), yms = [[STATE.y, STATE.m], [now.getFullYear(), now.getMonth() + 1]];
+      for (const [y, m] of [...yms]) yms.push(m === 1 ? [y - 1, 12] : [y, m - 1]);
+      const toks = t => CORE.norm(t).split(/[^a-z0-9]+/).filter(Boolean), SU = MODEL.sucursales || [];
+      const sucOf = raw => { const T = new Set(toks(raw)); return SU.filter(x => { const t = toks(x.id); return t.length && t.every(z => T.has(z)); }).sort((a, b) => toks(b.id).length - toks(a.id).length)[0] || null; };
+      const done = [], avisos = [], csvs = {};
+      for (const ym of [...new Set(yms.map(([y, m]) => `${y}-${String(m).padStart(2, '0')}`))]) {
+        const [y, m] = ym.split('-').map(Number), md = /por sucursal/i.test(dir.name) ? (CORE.norm(dir.name) === CORE.norm(`${FN_MES[m - 1]} ${y} por sucursal`) ? dir : null) : await fnSub(dir, `${FN_MES[m - 1]} ${y} por sucursal`);
+        if (!md) continue;
+        const F = {}, lines = [['tipo', 'mes', 'sucursal', 'fecha', 'ejecutivo', 'canal', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'].join(';')], q = s => /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        const names = []; for await (const [k, v] of md.entries()) if (v.kind === 'file' && /\.xlsx$/i.test(k) && !k.startsWith('~$')) names.push(k); names.sort();
+        for (const k of names) { try { const R = await fnReadFile(await (await (await md.getFileHandle(k)).getFile()).arrayBuffer());
+            lines.push(['meta', ym, q(R.suc), '', '', '', R.meta].join(';')); for (const [e, v] of Object.entries(R.ej)) lines.push(['meta', ym, q(R.suc), '', q(e), '', v].join(';'));
+            for (const [c, o] of Object.entries(R.canal)) lines.push(['canal', ym, q(R.suc), '', '', q(c), o.mix, ...o.t, 0].join(';'));
+            for (const x of R.dias) lines.push(['dia', ym, q(R.suc), `${x.y}-${String(x.m).padStart(2, '0')}-${String(x.d).padStart(2, '0')}`, q(x.e), q(x.c), ...x.v].join(';'));
+            const sx = sucOf(R.suc); if (!sx) { avisos.push(`${k}: sucursal "${R.suc}" no reconocida`); continue; }
+            const o = F[sx.id] || (F[sx.id] = { meta: 0, ej: {}, canal: {}, dias: [] }); o.meta = R.meta; Object.assign(o.ej, R.ej); Object.assign(o.canal, R.canal);
+            for (const x of R.dias) o.dias.push({ d: x.d, e: x.e, c: x.c, v: x.v }); }
+          catch (e) { avisos.push(`${k}: ${e.message}`); } }
+        if (!Object.keys(F).length) continue;   // carpeta vacía o ilegible: se mantiene lo que ya había
+        (MODEL.funnel || (MODEL.funnel = {}))[ym] = F; csvs[ym] = lines.join('\n') + '\n'; done.push(`${FN_MES[m - 1].toLowerCase()} ${y} (${Object.keys(F).length} sucursales)`);
+      }
+      if (!done.length) { setStatus(`<span style="color:var(--bad)">No encontré carpetas "&lt;Mes AAAA&gt; por sucursal" en <b>${esc(dir.name)}</b>. Vuelve a presionar el botón con Mayús (Shift) para elegir otra carpeta.</span>`); return; }
+      renderTab(); try { renderFunnelRes(); } catch (e) { console.warn('funnel', e); }
+      // copia automática a 12 FUNNEL PROSPECCION (igual que el script), sólo si la carpeta del dashboard ya tiene permiso de escritura
+      let copia = '';
+      try { const D = await idb.get('dir'); if (D && (await D.queryPermission({ mode: 'readwrite' })) === 'granted') { const o = await D.getDirectoryHandle('12 FUNNEL PROSPECCION', { create: true });
+          for (const [ym, txt] of Object.entries(csvs)) { const fh = await o.getFileHandle(`funnel_prospeccion_${ym}.csv`, { create: true }); const w = await fh.createWritable(); await w.write(txt); await w.close(); }
+          copia = ' · copiado a 12 FUNNEL PROSPECCION'; } } catch (e) { console.warn('funnel copia', e); }
+      setStatus(`Funnel actualizado a las ${new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })} desde <b>${esc(dir.name)}</b>: ${done.join(', ')}${copia}${avisos.length ? ` · <span style="color:var(--bad)">${avisos.length} archivo(s) no leídos: ${esc(avisos.join(' | '))}</span>` : ''}`);
+    } catch (e) { if (e.name !== 'AbortError') setStatus(`<span style="color:var(--bad)">Funnel: ${esc(e.message)}</span>`); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('#fnUpd'); if (!b) return; e.stopPropagation(); if (e.shiftKey) idb.set('funnelDir', null).then(fnRefresh); else fnRefresh(); });
   async function pickFolder() {
     if (!window.showDirectoryPicker) { $('fileInput').click(); return; }
     try {
