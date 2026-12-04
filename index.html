@@ -1970,6 +1970,12 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         </div>
       </div>
       <div class="panel">
+        <div class="panel-h"><h2 id="mgeTitle">Evolutivo Margen 1</h2><div class="legend" id="mgeLeg"></div></div>
+        <div class="chart-box"><div id="mgeChart"></div></div>
+        <div class="tbl-wrap" style="max-height:none;margin-top:6px"><table id="mgeTbl" class="stbl cmp"></table></div>
+        <div class="note" id="mgeNote" style="margin-top:6px"></div>
+      </div>
+      <div class="panel">
         <div class="panel-h"><h2>Detalle</h2><div class="spacer" style="flex:1"></div>
           <div class="seg" id="mgnView"><button data-g="suc" class="on">Sucursales</button><button data-g="resp">Vendedores</button></div></div>
         <div class="tbl-wrap"><table id="mgnTbl" class="stbl"></table></div>
@@ -9849,7 +9855,48 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
         `<tr class="tot"><td style="text-align:left" colspan="7"><b>Total · ${fInt(T.n)} UU</b></td><td class="num" title="Promedio ponderado: Σ Margen 1 ÷ Σ precio de venta"><b>${pct(T.pv1 ? T.m1 / T.pv1 : null)}</b></td><td></td></tr>`
         : '<tr><td colspan="9" class="muted" style="padding:16px">Sin ventas de UU Test Car en el período</td></tr>') + '</tbody>';
   }
+  function renderMgnEvo() {
+    const box = $('mgeChart'); if (!box) return;
+    const y = STATE.y, mEnd = STATE.m, MS = [];
+    for (let m = 1; m <= mEnd; m++) { const d = m === mEnd ? STATE.d : 31, R = CORE.margen(MODEL, { ...STATE, y, m, d }, 'mes'); MS.push({ m, cur: m === mEnd, T: R.T || {} }); }
+    const Y = MS.reduce((t, o) => { t.mg += o.T.mg || 0; t.nMg += o.T.nMg || 0; t.mgp += o.T.mgp || 0; t.uu += o.T.uu || 0; return t; }, { mg: 0, nMg: 0, mgp: 0, uu: 0 });
+    const YC = MS.filter(o => !o.cur).reduce((t, o) => { t.mg += o.T.mg || 0; t.nMg += o.T.nMg || 0; t.mgp += o.T.mgp || 0; t.uu += o.T.uu || 0; return t; }, { mg: 0, nMg: 0, mgp: 0, uu: 0 });
+    const pc = o => o.nMg ? o.mgp / o.nMg : null, mm1 = v => nf1.format(v / 1e6), cB = 'var(--s-meta)', cL = '#e0a100';
+    const G = MS.map(o => ({ l: MES3[o.m - 1] + (o.cur ? '*' : ''), mg: o.T.mg || 0, p: pc(o.T), n: o.T.nMg || 0, uu: o.T.uu || 0 })).concat([{ l: `YTD`, mg: Y.mg, p: pc(Y), n: Y.nMg, uu: Y.uu, ytd: true }]);
+    $('mgeTitle').textContent = `Evolutivo Margen 1 · ${y} · MM$ y %`;
+    $('mgeLeg').innerHTML = `<span><i style="background:${cB}"></i>MG1 (MM$)</span><span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${cL}" stroke-width="2.5"/><circle cx="11" cy="6" r="3.5" fill="${cL}"/></svg>MG1 %</span><span><i style="background:var(--s-proy)"></i>YTD</span>`;
+    const W = Math.max(box.clientWidth || 800, 320), H = 300, mg = { t: 24, r: 46, b: 30, l: 50 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
+    // barras: el YTD va en su propia escala (acumulado) para no aplastar los meses; se rotula con su valor
+    const GM = G.filter(o => !o.ytd), mx = Math.max(1, ...GM.map(o => Math.abs(o.mg))), mn = Math.min(0, ...GM.map(o => o.mg)), y0 = v => mg.t + ih * 0.36 + (mx - v) / (mx - mn) * ih * 0.6;
+    const ps = G.filter(o => o.p != null).map(o => o.p), p0 = Math.min(...ps) - 1, p1 = Math.max(...ps) + 1;
+    const ypl = v => mg.t + 6 + (1 - (v - p0) / (p1 - p0 || 1)) * ih * 0.26;   // línea en la franja superior; barras abajo
+    const gw = iw / G.length, bw = Math.min(40, gw * 0.55), X = i => mg.l + gw * i + gw / 2;
+    let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+    for (const t of niceTicks(mx)) if (t >= mn) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${y0(t)}" y2="${y0(t)}" stroke="var(--line)" ${t ? 'stroke-dasharray="2 4"' : ''}/><text x="${mg.l - 6}" y="${y0(t) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink-3)">${mm1(t)}</text>`;
+    s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${y0(0)}" y2="${y0(0)}" stroke="var(--ink-3)"/>`;
+    s += `<line x1="${mg.l + gw * (G.length - 1)}" x2="${mg.l + gw * (G.length - 1)}" y1="${mg.t}" y2="${base}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+    G.forEach((o, i) => { const cx = X(i);
+      if (o.ytd) { const hh = ih * 0.45, yb = o.mg >= 0 ? y0(0) - hh : y0(0); s += `<rect x="${cx - bw / 2}" y="${yb}" width="${bw}" height="${hh}" fill="var(--s-proy)"/><text x="${cx}" y="${(o.mg >= 0 ? yb : yb + hh) - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${mm1(o.mg)}</text>`; }
+      else { const a = y0(Math.max(0, o.mg)), b = y0(Math.min(0, o.mg)); s += `<rect x="${cx - bw / 2}" y="${a}" width="${bw}" height="${Math.max(1, b - a)}" fill="${o.mg < 0 ? 'var(--bad)' : cB}"/><text x="${cx}" y="${(o.mg >= 0 ? a : b + 12) - (o.mg >= 0 ? 5 : 0)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${mm1(o.mg)}</text>`; }
+      s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="${o.ytd ? 700 : 400}">${o.l}</text>`; });
+    const pts = G.map((o, i) => o.p == null ? null : [X(i), ypl(o.p)]);
+    const ln = pts.slice(0, -1).filter(Boolean); if (ln.length > 1) s += `<path d="${smoothPath(ln)}" fill="none" stroke="${cL}" stroke-width="2.5"/>`;
+    pts.forEach((pt, i) => { if (!pt) return; s += `<circle cx="${pt[0]}" cy="${pt[1]}" r="${G[i].ytd ? 5 : 3.5}" fill="${cL}"/><text x="${pt[0]}" y="${pt[1] - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${cL}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${nf1.format(G[i].p)} %</text>`; });
+    s += `<text x="${W - mg.r + 6}" y="${mg.t + 8}" font-size="10" fill="${cL}">MG1 %</text>`;
+    G.forEach((o, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
+    box.innerHTML = s + '</svg>';
+    box.querySelectorAll('.hit').forEach(el => { const o = G[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${o.ytd ? 'YTD ' + y : o.l.replace('*', '') + ' ' + y}</div><div class="r"><span>MG1</span><b class="num">${mm1(o.mg)} MM$</b></div><div class="r"><span>MG1 %</span><b class="num">${o.p == null ? '—' : nf1.format(o.p) + ' %'}</b></div><div class="r"><span>UU con margen</span><b class="num">${fInt(o.n)}</b></div><div class="r"><span>MG1 / UU</span><b class="num">${o.n ? fInt(Math.round(o.mg / o.n / 1000)) + ' M$' : '—'}</b></div>`); el.onmouseleave = () => tipOff(); });
+    const td = (v, b) => `<td${b ? ' style="font-weight:700"' : ''}>${v}</td>`;
+    $('mgeTbl').innerHTML = `<thead><tr><th style="text-align:left">${y}</th>${G.map(o => `<th>${o.ytd ? 'YTD' : o.l}</th>`).join('')}</tr></thead><tbody>` +
+      `<tr><td style="text-align:left">UU facturadas netas</td>${G.map(o => td(fInt(o.uu), o.ytd)).join('')}</tr>` +
+      `<tr><td style="text-align:left">UU con margen</td>${G.map(o => td(fInt(o.n), o.ytd)).join('')}</tr>` +
+      `<tr><td style="text-align:left"><b>MG1 (MM$)</b></td>${G.map(o => td(`<span class="${o.mg < 0 ? 'neg' : ''}">${mm1(o.mg)}</span>`, true)).join('')}</tr>` +
+      `<tr><td style="text-align:left">MG1 / UU (M$)</td>${G.map(o => td(o.n ? fInt(Math.round(o.mg / o.n / 1000)) : '—', o.ytd)).join('')}</tr>` +
+      `<tr><td style="text-align:left"><b>MG1 %</b></td>${G.map(o => td(o.p == null ? '—' : `<b>${nf1.format(o.p)} %</b>`, true)).join('')}</tr></tbody>`;
+    $('mgeNote').textContent = `MG1 = Margen 1 de Llaima de las UU facturadas (netas de NC) de cada mes · MG1 % = promedio del Margen 1 % de esas UU · YTD = enero a ${MESES[mEnd - 1]} al día ${STATE.d} (sin el mes en curso: ${mm1(YC.mg)} MM$ · ${pc(YC) == null ? '—' : nf1.format(pc(YC)) + ' %'}) · * mes en curso · respeta los filtros de zona, sucursal y vendedor`;
+  }
   function renderMgn() {
+    try { renderMgnEvo(); } catch (e) { console.error(e); }
     const M = CORE.margen(MODEL, STATE, XMODE.mgn), T = M.T;
     $('xPer').textContent = M.hasData ? `Período (fecha de factura): ${perLabel(M.P)} · Margen 1, precio de lista y costo neto de Llaima${M.ncN ? ` · UU netas: descuenta ${M.ncN} nota(s) de crédito del período (ventas anuladas de meses anteriores, con su margen)` : ''}${T.sinOpp ? ` · ${T.sinOpp} UU facturada(s) en Quiter sin oportunidad en Llaima: cuentan en UU, sin margen` : ''}` : 'Sin archivo de oportunidades Llaima';
     $('xKpis').innerHTML =
