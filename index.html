@@ -7778,6 +7778,7 @@ const CORE = (() => {
     return months.length === 1 ? `${MESES[a[1] - 1]} ${a[0]}` : `${MES3[a[1] - 1]} ${a[0] !== b[0] ? a[0] + ' ' : ''}– ${MES3[b[1] - 1]} ${b[0]}`;
   };
   const cumplCol = c => c == null ? 'var(--ink-3)' : c >= 1 ? 'var(--good)' : c >= 0.9 ? 'var(--warn)' : 'var(--bad)';
+  let PEV_DD = null;
   function renderProd() {
     try { renderPmc(); } catch (e) { console.error(e); }
     const P = CORE.productividad(MODEL, PMC_SUC ? { ...STATE, suc: PMC_SUC } : STATE, prodMode), T = P.T;   /* filtrada por la sucursal abierta arriba (Manuel 24-11) */
@@ -7868,15 +7869,23 @@ const CORE = (() => {
       if (pevVer === 'uu') return `<td class="num">${u ? (bold ? `<b>${fInt(u)}</b>` : fInt(u)) : '<span class="muted">0</span>'}</td>`;
       if (pevVer === 'pct') return `<td class="num">${u || tot ? pS : '<span class="muted">·</span>'}</td>`;
       return `<td class="num" style="white-space:nowrap">${u ? `<b>${fInt(u)}</b>` : '<span class="muted">0</span>'} <span style="font-size:10.5px">${tot ? pS : ''}</span></td>`; };
+    const pvK = (sc, rv, m) => `${sc}|${rv}|${m}`, pvW = (html, k) => html.replace(/^<td class="num"([^>]*)>([\s\S]*)<\/td>$/, (x, a, b) => `<td class="num"${a}><span data-pev="${esc(k)}" class="ddn${PEV_DD === k ? ' on' : ''}">${b}</span></td>`);
+    const pvDet = (sc, rv) => { if (!PEV_DD) return ''; const [s0, r0, m0] = PEV_DD.split('|'); if (s0 !== sc || r0 !== rv) return '';
+      const ms = m0 === 'Y' ? MS : [+m0], Vs = new Set(SL.filter(o => o.suc === sc).map(o => o.rut)), q = { L: [], OP: [] };
+      for (const m of ms) { const a = ddSales({ sucs: [sc], rut: rv && rv !== '~' ? rv : null, y: Y, m, dmax: 0, cur: m === NM }); if (m !== NM) a.L = a.L.filter(r => !r.src);
+        if (rv === '~') { a.L = a.L.filter(r => !(r.v && Vs.has(r.v))); a.OP = []; } q.L.push(...a.L); q.OP.push(...a.OP); }
+      const nm = rv === '~' ? 'Otros / sin vendedor' : rv ? ((SL.find(o => o.rut === rv) || {}).nombre || rv) : sc;
+      return tfUU(null, MS.length + 3, q.L, q.OP, `${esc(nm)}${rv ? ' · ' + esc(sc) : ''} · ${m0 === 'Y' ? (PEV_M ? 'meses elegidos' : 'año ' + Y) : MESES[+m0 - 1] + ' ' + Y}: ${fInt(q.L.reduce((t, r) => t + r.g, 0))} facturadas netas${q.OP.length ? ` + ${fInt(q.OP.length)} abiertas` : ''}`); };
     let h = `<thead><tr><th style="text-align:left">Vendedor</th>${MS.map(m => `<th>${MES3[m - 1]}${m === NM ? '<span class="muted" style="font-size:10px"> *</span>' : ''}</th>`).join('')}<th style="border-left:2px solid var(--line)">${PEV_M ? 'Total meses elegidos' : 'Año'}</th><th title="UU promedio por mes de los meses elegidos (desde el primer mes con venta del vendedor)">Productividad</th></tr></thead><tbody>`;
     for (const sc of SUCS.sort((a, b) => sum(byS[b]) - sum(byS[a]))) { const ST = byS[sc];
-      if (SUCS.length > 1) h += `<tr class="l1"><td style="text-align:left"><b>${esc(sc)}</b></td>${MS.map(m => `<td class="num"><b>${fInt(ST[m])}</b></td>`).join('')}<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td>${prodC(sum(ST), NMS, 1)}</tr>`;
+      if (SUCS.length > 1) h += `<tr class="l1"><td style="text-align:left"><b>${esc(sc)}</b></td>${MS.map(m => pvW(`<td class="num"><b>${fInt(ST[m])}</b></td>`, pvK(sc, '', m))).join('')}${pvW(`<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td>`, pvK(sc, '', 'Y'))}${prodC(sum(ST), NMS, 1)}</tr>` + pvDet(sc, '');
       const V = SL.filter(o => o.suc === sc).sort((a, b) => sum(byV[b.rut]) - sum(byV[a.rut]));
       const oth = MS.map(m => (ST[m] || 0) - V.reduce((t, o) => t + (byV[o.rut][m] || 0), 0));
-      for (const o of V) { const A = byV[o.rut]; h += `<tr class="l2"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}">${esc(o.nombre)}</td>${MS.map(m => cell(A[m] || 0, ST[m] || 0)).join('')}${cell(sum(A), sum(ST), true).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}${prodC(sum(A), nMv(A), 1)}</tr>`; }
-      if (oth.some(x => x)) h += `<tr class="sub"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}" class="muted" title="Vendedores que ya no están, jefatura o ventas sin vendedor asignado">Otros / sin vendedor</td>${MS.map((m, i) => cell(oth[i], ST[m] || 0)).join('')}${cell(oth.reduce((t, x) => t + x, 0), sum(ST)).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}<td></td></tr>`;
-      if (SUCS.length === 1) h += `<tr class="tot"><td style="text-align:left"><b>Total ${esc(sc)}</b></td>${MS.map(m => `<td class="num"><b>${fInt(ST[m])}</b></td>`).join('')}<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td>${prodC(sum(ST), NMS, 1)}</tr>`; }
+      for (const o of V) { const A = byV[o.rut]; h += `<tr class="l2"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}">${esc(o.nombre)}</td>${MS.map(m => pvW(cell(A[m] || 0, ST[m] || 0), pvK(sc, o.rut, m))).join('')}${pvW(cell(sum(A), sum(ST), true).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"'), pvK(sc, o.rut, 'Y'))}${prodC(sum(A), nMv(A), 1)}</tr>` + pvDet(sc, o.rut); }
+      if (oth.some(x => x)) h += `<tr class="sub"><td style="text-align:left;${SUCS.length > 1 ? 'padding-left:20px' : ''}" class="muted" title="Vendedores que ya no están, jefatura o ventas sin vendedor asignado">Otros / sin vendedor</td>${MS.map((m, i) => pvW(cell(oth[i], ST[m] || 0), pvK(sc, '~', m))).join('')}${cell(oth.reduce((t, x) => t + x, 0), sum(ST)).replace('<td class="num"', '<td class="num" style="border-left:2px solid var(--line)"')}<td></td></tr>`;
+      if (SUCS.length === 1) h += `<tr class="tot"><td style="text-align:left"><b>Total ${esc(sc)}</b></td>${MS.map(m => pvW(`<td class="num"><b>${fInt(ST[m])}</b></td>`, pvK(sc, '', m))).join('')}${pvW(`<td class="num" style="border-left:2px solid var(--line)"><b>${fInt(sum(ST))}</b></td>`, pvK(sc, '', 'Y'))}${prodC(sum(ST), NMS, 1)}</tr>` + pvDet(sc, ''); }
     $('pevTbl').innerHTML = h + '</tbody>';
+    $('pevTbl').onclick = e => { const c = e.target.closest('[data-pev]'); if (!c) return; e.stopPropagation(); const k = c.dataset.pev; PEV_DD = PEV_DD === k ? null : k; renderProd(); };
     $('pevT').textContent = `Evolutivo ${Y} por vendedor · UU y % de participación en la venta de su sucursal`;
     $('pevNote').textContent = `UU facturadas netas de NC por mes de factura (Quiter) · % = UU del vendedor ÷ UU de la sucursal en el mes · * ${MESES[NM - 1].toLowerCase()} en curso: facturadas + abiertas, como la columna "${MES3[NM - 1]} total" · verde ≥ 30 %, rojo < 15 % · Productividad = UU ÷ meses elegidos (${MS.map(m => MES3[m - 1]).join(', ')}); si el vendedor empezó a vender después, desde su primer mes con venta · respeta los filtros de zona y sucursal`;
   }
@@ -9702,6 +9711,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     $('pbNote').textContent = `Historial de ${FK.length} fotos de inventario (${fd(first)} a ${fd(FK[FK.length - 1])}) + inventario actual (${fd(lastF)}) · días corridos entre cambios de sucursal o estado · el primer tramo parte en la fecha de ingreso al stock (DPS); ≤ / ≥ = la patente ya estaba en la primera foto y no se conoce su ingreso`;
   }
   $('pbGo').onclick = buscaPat; $('pbIn').onkeydown = e => { if (e.key === 'Enter') buscaPat(); };
+  let STK_MX = null;
   function renderStk() {
     try { renderCruce(); } catch (e) { console.error(e); }
     try { renderTras(); } catch (e) { console.warn('traslados sugeridos', e); }
@@ -9719,9 +9729,18 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       kcard(T.mosR == null ? '—' : nf1.format(T.mosR), `MOS · proy. cierre ${T.mosP == null ? '—' : nf1.format(T.mosP)} · sobre meta ${T.mosM == null ? '—' : nf1.format(T.mosM)}`, 'Stock MOS ÷ Ventas');
     // matriz 4x4
     const isHl = (sl, sv) => sl === 'EN SUCURSAL' && (sv === 'DISPONIBLE' || sv === 'RESERVADO');
-    $('stkMatrix').innerHTML = `<thead><tr><th style="text-align:left">Status logístico \\ venta</th>${SV.map(v => `<th>${v}</th>`).join('')}<th>Total</th></tr></thead><tbody>` +
-      SL.map(l => `<tr class="l2"><td style="text-align:left;padding-left:10px">${l}</td>${SV.map(v => `<td class="num ${isHl(l, v) ? 'hl' : ''}">${fInt(T.m[l + '|' + v] || 0)}</td>`).join('')}<td class="num"><b>${fInt(T.sl[l] || 0)}</b></td></tr>`).join('') +
-      `<tr class="tot"><td>Total</td>${SV.map(v => `<td class="num">${fInt(T.sv[v] || 0)}</td>`).join('')}<td class="num">${fInt(T.tot)}</td></tr></tbody>`;
+    { const sOk = new Set(sucs.map(s => s.id)), nSL = x => { const t = String(x || '').toUpperCase(); return SL.find(l => l === t) || t; };
+      const ck = (k, n) => `<span data-skm="${esc(k)}" class="ddn${STK_MX === k ? ' on' : ''}">${n}</span>`;
+      const det = k => { if (STK_MX !== k) return ''; const [l, v] = k.split('|');
+        const U = (MODEL.inventario || []).filter(r => sOk.has(r.s) && (l === '*' || nSL(r.sl) === l) && (v === '*' || r.sv === v)).sort((a, b) => String(a.s).localeCompare(String(b.s)) || (b.dps || 0) - (a.dps || 0));
+        return `<tr class="sub tfuu"><td colspan="${SV.length + 2}" style="padding:4px 8px 12px 20px;background:var(--surface-2)"><div style="font-size:11.5px;font-weight:700;padding:2px 0 4px;contain:inline-size;white-space:normal">${l === '*' ? 'Todos los status logísticos' : esc(l)} · ${v === '*' ? 'todos los status de venta' : esc(v)}: ${fInt(U.length)} UU</div><div style="overflow:auto;max-height:520px;contain:inline-size"><table class="gdT"><thead><tr>${['Sucursal', 'Patente', 'Marca', 'Modelo', 'Año', 'Km', 'DPS', 'Status logístico', 'Status venta', 'Precio (MM$)'].map((t, i) => `<th${[4, 5, 6, 9].includes(i) ? ' class="r"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>` +
+          U.map(r => `<tr><td>${esc(r.s)}</td><td><b>${esc(r.pat || '')}</b></td><td>${esc(r.ma || '')}</td><td>${esc(r.mo || '')}</td><td class="r">${r.an || ''}</td><td class="r">${r.km ? fInt(r.km) : ''}</td><td class="r">${r.dps != null ? fInt(r.dps) : ''}</td><td>${esc(r.sl || '')}</td><td>${esc(r.sv || '')}</td><td class="r">${r.pc ? nf1.format(r.pc / 1e6) : ''}</td></tr>`).join('') +
+          `</tbody></table></div><div class="muted" style="font-size:11px;padding-top:4px">clic de nuevo en el número para cerrar</div></td></tr>`; };
+      const rowK = l => [...SV.map(v => l + '|' + v), l + '|*'], totK = [...SV.map(v => '*|' + v), '*|*'];
+      $('stkMatrix').innerHTML = `<thead><tr><th style="text-align:left">Status logístico \\ venta</th>${SV.map(v => `<th>${v}</th>`).join('')}<th>Total</th></tr></thead><tbody>` +
+        SL.map(l => `<tr class="l2"><td style="text-align:left;padding-left:10px">${l}</td>${SV.map(v => `<td class="num ${isHl(l, v) ? 'hl' : ''}">${ck(l + '|' + v, fInt(T.m[l + '|' + v] || 0))}</td>`).join('')}<td class="num"><b>${ck(l + '|*', fInt(T.sl[l] || 0))}</b></td></tr>` + rowK(l).map(det).join('')).join('') +
+        `<tr class="tot"><td>Total</td>${SV.map(v => `<td class="num">${ck('*|' + v, fInt(T.sv[v] || 0))}</td>`).join('')}<td class="num">${ck('*|*', fInt(T.tot))}</td></tr>` + totK.map(det).join('') + '</tbody>';
+      $('stkMatrix').onclick = e => { const c = e.target.closest('[data-skm]'); if (!c) return; e.stopPropagation(); const k = c.dataset.skm; STK_MX = STK_MX === k ? null : k; renderTab(); }; }
     // barras MOS por sucursal
     const rowsS = sucs.map(s => ({ s, o: node([s]) })).filter(x => x.o.tot || x.o.ventas);
     const MV = { ven: ['mosR', o => o.ventas, 'ventas', 'Stock en sucursal (disponible + reservado) ÷ ventas del mes a la fecha (facturadas + abiertas)'],
@@ -12177,6 +12196,16 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     // por sucursal
     const sr = G.sucs.map(o => ({ id: o.id, ciudad: o.ciudad, ...o.cur, pm: o.pm, py: o.py }));
     const TT = { id: 'Total', ciudad: '', ...c, pm: a, py: y };
+    const vDK = new Set(['tas', 'insp', 'vpp', 'canc', 'ven', 'niI', 'apI', 'niN', 'apNo']), vLbl = { tas: 'Tasaciones', insp: 'Inspecciones', vpp: 'VPP', canc: 'Canceladas', niI: 'No apeladas → inspección', apI: 'Apeladas → inspección', niN: 'No apeladas sin inspección', apNo: 'Apeladas sin inspección' };
+    const vDD = (flt, lbl, cc, cs) => { const k = cc.k;
+      if (k === 'ven') { const sucs = [...new Set(G.sucs.filter(o => flt({ s: o.id, por: null })).map(o => o.id))], q = ddSales({ sucs, rut: null, y: STATE.y, m: STATE.m, dmax: G.D, cur: true }); q.t = `${esc(lbl)} · Ventas ${MESES[STATE.m - 1]} al día ${G.D}: ${fInt(q.L.reduce((t, r) => t + r.g, 0))} facturadas netas${q.OP.length ? ` + ${fInt(q.OP.length)} abiertas` : ''}`; return q; }
+      const ids = new Set(G.sucs.map(o => o.id)), U = new Map();
+      for (const r of vppRows(P)) { if (!ids.has(r.s) || r.y !== STATE.y || r.m !== STATE.m || r.d > G.D || !flt(r)) continue; const kk = r.pat + '|' + r.ts, u = U.get(kk) || U.set(kk, { ...r, insp: false, vpp: false, canc: false, ap: 0 }).get(kk); if (r.insp) u.insp = true; if (r.vpp) u.vpp = true; if (r.canc) u.canc = true; u.ap += r.ap || 0; }
+      const ok = { tas: () => true, insp: u => u.insp, vpp: u => u.vpp, canc: u => u.canc, niI: u => !u.ap && u.insp, apI: u => u.ap > 0 && u.insp, niN: u => !u.ap && !u.insp, apNo: u => u.ap > 0 && !u.insp }[k];
+      const L = [...U.values()].filter(ok).sort((a, b) => String(a.s).localeCompare(String(b.s)) || b.ts - a.ts), vmo = r => ((r.mo || '').startsWith((r.ma || '') + ' ') ? r.mo.slice(r.ma.length + 1) : r.mo);
+      return { html: `<tr class="sub tfuu"><td colspan="${cs}" style="padding:4px 8px 12px 20px;background:var(--surface-2)"><div style="font-size:11.5px;font-weight:700;padding:2px 0 4px;contain:inline-size;white-space:normal">${esc(lbl)} · ${vLbl[k]} · ${MESES[STATE.m - 1]} al día ${G.D}: ${fInt(L.length)}</div><div style="overflow:auto;max-height:520px;contain:inline-size"><table class="gdT"><thead><tr>${['Fecha', 'Sucursal', 'Patente', 'Vehículo', 'Precio', 'Apel.', 'Insp.', 'VPP', 'Etapa oportunidad de compra', 'Tasador'].map((t, i) => `<th${i === 4 || i === 5 ? ' class="r"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>` +
+        L.map(r => `<tr><td style="white-space:nowrap">${r.d}-${r.m}-${r.y}</td><td>${esc(r.s)}</td><td><b>${esc(r.pat || '')}</b></td><td>${esc([r.ma, vmo(r), r.an].filter(Boolean).join(' '))}</td><td class="r">${r.precio ? '$' + fInt(r.precio) : '—'}</td><td class="r">${r.ap || 0}</td><td>${r.insp ? 'Sí' : '—'}</td><td>${r.vpp ? '<b>Sí</b>' : '—'}</td><td>${esc(r.et || 'Sin oportunidad de compra')}${r.canc ? ' <b style="color:var(--bad)">· cancelado</b>' : ''}</td><td>${esc(r.por || '')}</td></tr>`).join('') +
+        `</tbody></table></div><div class="muted" style="font-size:11px;padding-top:4px;contain:inline-size;white-space:normal">clic de nuevo en el número para cerrar</div></td></tr>` }; };
     const pcol = (x, t) => x == null ? '—' : `<span style="color:${t != null && x < t ? 'var(--bad)' : 'inherit'}">${fPct(x)}</span>`;
     const cols = [{ k: 'id', t: NV ? 'Concesionario' : 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b>${esc(r.id)}</b> <span class="muted" style="font-size:11px">${esc(r.ciudad || '')}</span>` },
       { k: 'tas', t: 'Tasaciones', f: r => fInt(r.tas) }, { k: 'tpm', t: 'Tas. MA', v: r => r.pm.tas, f: r => fInt(r.pm.tas) }, { k: 'vtm', t: 'Var. MA', v: r => varP(r.tas, r.pm.tas), f: r => r.pm.tas ? `<span class="${signCls(varP(r.tas, r.pm.tas))}">${fSignedPct(varP(r.tas, r.pm.tas))}</span>` : '—' },
@@ -12218,7 +12247,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
         ci => (G.ciuMarcas || []).filter(o => o.ciudad === ci).map(o => ({ id: o.id, nm: o.marca, n: o.n, cur: o.cur, pm: o.pm, py: o.py, has: s => s.marca === o.marca })));
 
     } else
-    sortTable($(P + 'Suc'), P + 'suc', cols, sr, TT, { k: 'tas', asc: false }, { click: id => { VSEL[P] = VSEL[P] === id ? null : id; renderTab(); } });
+    sortTable($(P + 'Suc'), P + 'suc', cols, sr, TT, { k: 'tas', asc: false }, { click: id => { VSEL[P] = VSEL[P] === id ? null : id; renderTab(); }, onSort: renderTab, ddK: vDK, dd: (r, cc, isT) => vDD(isT ? () => true : x => x.s === r.id, isT ? 'Total' : r.id, cc, cols.length) });
     $(P + 'Suc').querySelectorAll('tr.clk').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === vppSel));
     if (vppSel && !G.sucs.some(o => o.id === vppSel)) VSEL[P] = null;
     if ($(P + 'Ap')) {   // tasaciones apeladas / no apeladas y su paso a inspección
@@ -12228,7 +12257,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
         { k: 'apI', t: 'Apeladas → inspección', f: r => fInt(r.apI) }, { k: 'rApI', t: '% apeladas a insp.', f: r => fPct(r.rApI) || '—' },
         { k: 'niN', t: 'No apeladas sin inspección', f: r => r.niN ? `<b style="color:var(--bad)">${fInt(r.niN)}</b>` : '0' }, { k: 'apNo', t: 'Apeladas sin inspección', f: r => fInt(r.apNo) },
         { k: 'chk', t: 'Control', v: r => r.niI + r.apI + r.niN + r.apNo, f: r => r.niI + r.apI + r.niN + r.apNo === r.tas ? '<span class="muted">✓</span>' : '<span style="color:var(--bad)">≠</span>' }];
-      sortTable($(P + 'Ap'), P + 'ap', apC, sr, TT, { k: 'tas', asc: false });
+      sortTable($(P + 'Ap'), P + 'ap', apC, sr, TT, { k: 'tas', asc: false }, { onSort: renderTab, ddK: vDK, dd: (r, cc, isT) => vDD(isT ? () => true : x => x.s === r.id, isT ? 'Total' : r.id, cc, apC.length) });
     }
     const pr = G.por.filter(o => !vppSel || o.s === vppSel).map(o => ({ id: o.id, por: o.por, s: o.s, ...o.cur, pm: o.pm }));
     $(P + 'PTitle').textContent = `Por tasador · ${vppSel || 'todas las sucursales'} (${pr.length})`;
@@ -12240,7 +12269,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { k: 'vpp', t: 'VPP', f: r => `<b>${fInt(r.vpp)}</b>` }, { k: 'vpm', t: 'VPP MA', v: r => r.pm.vpp, f: r => r.pm.tas ? fInt(r.pm.vpp) : '—' },
       { k: 'vvm', t: 'Var. VPP MA', v: r => r.vpp - r.pm.vpp, f: r => r.pm.tas ? `${fSigned(r.vpp - r.pm.vpp)}${r.pm.vpp ? ` · ${fSignedPct(varP(r.vpp, r.pm.vpp))}` : ''}` : '—' },
       { k: 'rIV', t: '% insp. → VPP', f: r => pcol(r.rIV, c.rIV) }, { k: 'rTV', t: '% tas. → VPP', f: r => fPct(r.rTV) },
-      { k: 'canc', t: 'Canceladas', f: r => fInt(r.canc) }], pr, null, { k: 'tas', asc: false });
+      { k: 'canc', t: 'Canceladas', f: r => fInt(r.canc) }], pr, null, { k: 'tas', asc: false }, { onSort: renderTab, ddK: new Set(['tas', 'insp', 'vpp', 'canc']), dd: (r, cc) => vDD(x => x.s === r.s && x.por === r.por, r.por + ' · ' + r.s, cc, 14) });
   }
   function renderVppChart(G, P) {
     const box = $(P + 'Chart'), M = G.evo;
