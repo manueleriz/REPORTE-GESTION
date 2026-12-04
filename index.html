@@ -2062,6 +2062,11 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         <div class="tbl-wrap"><table id="evoMet" class="stbl cmp"></table></div>
       </div>
       <div class="panel">
+        <div class="panel-h"><h2>Cumplimiento de UU vs presupuesto (control presupuestario) · últimos 12 meses</h2><span class="note" id="evoPNote"></span></div>
+        <div class="tbl-wrap"><table id="evoPpto" class="stbl cmp"></table></div>
+        <div class="muted" id="evoPSin" style="font-size:11px;padding:6px 2px 0"></div>
+      </div>
+      <div class="panel">
         <div class="panel-h"><h2 id="evoSTitle">Evolutivo por sucursal</h2><span class="note" id="evoSNote"></span></div>
         <div class="tbl-wrap"><table id="evoSuc" class="stbl cmp"></table></div>
       </div>
@@ -14045,6 +14050,65 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
   }
   // ---------- Evolutivo por sucursal y vendedor ----------
   let evoSel = null, evoVSel = null;
+  // ---- UU vs presupuesto del control presupuestario (CDG) ----
+  function cdgPptoUU() {
+    const C = MODEL.cdg; if (!C || !C.rows || !C.sucs) return null;
+    const ci = C.ctas.findIndex(c => String(c.c) === '1' || /UNIDADES VENDIDAS/i.test(c.t || '')); if (ci < 0) return null;
+    const STOP = new Set(['acsa', 'lcar', 'usados', 'usado', 'sin', 'homologar', 'del', 'las', 'los', 'san', 'santiago', 'zona', 'region']);
+    const tk = s => xfNorm(s).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length >= 3 && !STOP.has(w));
+    const eq = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && !/^\d/.test(a) && (a.startsWith(b) || b.startsWith(a)));
+    const zOk = (dz, cz) => { const d = xfNorm(dz).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); return !d || d === 'sin zona' || xfNorm(cz).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').includes(d); };
+    const D = (MODEL.sucursales || []).map(s => ({ id: s.id, z: s.zona || '', a: tk(String(s.id).replace(/\s*\(sin homologar\)$/i, '')), b: tk([s.ciudad, s.quiter, s.llaima].join(' ')) }));
+    const ids = new Set(D.map(d => d.id)), map = {};
+    // equivalencias que el nombre no resuelve solo (código CDG → sucursal del dashboard)
+    const AL = { '196': /^alemania 410$/, '282': /la dehesa j/, '248': /jose miguel carrer/, '274': /las condes fco/, '735': /carshopping/, '370': /temuco caupolican/, '451': /temuco tolosa/ };
+    C.sucs.forEach((s, i) => {
+      if (s.id && ids.has(s.id)) { map[i] = s.id; return; }
+      const al = AL[String(s.c)], hit = al && D.find(d => al.test(xfNorm(d.id))); if (hit) { map[i] = hit.id; return; }
+      const t = tk(s.n); let best = null, bs = 0, tie = false;
+      for (const d of D) { if (!zOk(d.z, s.z)) continue; let sc = 0; for (const w of t) { if (d.a.some(x => eq(w, x))) sc += 2; else if (d.b.some(x => eq(w, x))) sc += 1; }
+        if (sc > bs) { bs = sc; best = d.id; tie = false; } else if (sc && sc === bs) tie = true; }
+      if (best && bs >= 2 && !tie) map[i] = best; });
+    const P = {}, sinC = {};
+    for (const r of C.rows) { if (r[1] !== 1 || r[3] !== ci || !r[4]) continue; const id = map[r[2]];
+      if (id) { const k = id + '|' + r[0]; P[k] = (P[k] || 0) + r[4]; } else { const n = C.sucs[r[2]].n; sinC[n] = (sinC[n] || 0) + r[4]; } }
+    return { P, sinC, map };
+  }
+  function renderEvoPpto(X, M, mLab, cuCls, curI, curM, proyOf) {
+    const tb = $('evoPpto'); if (!tb) return;
+    const Q = cdgPptoUU();
+    if (!Q) { tb.innerHTML = '<tr><td class="muted" style="padding:10px">El control presupuestario no trae presupuesto de UU (cuenta 1 UNIDADES VENDIDAS).</td></tr>'; $('evoPNote').textContent = ''; $('evoPSin').textContent = ''; return; }
+    const yms = M.map(o => o.y * 100 + o.m), cy = M[curI].y, closed = M.map((o, i) => i).filter(i => !M[i].cur);
+    const mk = (id, v, pp) => { const cu = v.map((x, i) => pp[i] ? x / pp[i] : null), sm = (a, I) => I.reduce((t, i) => t + a[i], 0);
+      const yI = closed.filter(i => M[i].y === cy), c3 = closed.slice(-3);
+      const pY = sm(pp, yI), vY = sm(v, yI), p12 = sm(pp, closed), v12 = sm(v, closed), p3 = sm(pp, c3), v3 = sm(v, c3);
+      return { id, v, pp, cu, vY, pY, cuY: pY ? vY / pY : null, cu12: p12 ? v12 / p12 : null, cu3: p3 ? v3 / p3 : null,
+        nMt: closed.filter(i => pp[i]).length, nOk: closed.filter(i => pp[i] && v[i] >= pp[i]).length }; };
+    // Manuel 04-12: si la sucursal recién aparece en las bases (zonas cargadas desde oct-26), los meses anteriores a su primera venta no se cuentan (sin dato)
+    const R = X.sucs.map(o => { const f = o.v.findIndex(x => x); return f < 0 ? null : Object.assign(mk(o.id, o.v, yms.map((k, i) => i < f ? 0 : Q.P[o.id + '|' + k] || 0)), { f }); }).filter(r => r && r.pp.some(x => x));
+    R.forEach(r => { r.proy = proyOf(r); r.ciudad = (X.sucs.find(o => o.id === r.id) || {}).ciudad || ''; });
+    const T = mk('Total', yms.map((k, i) => R.reduce((t, r) => t + r.v[i], 0)), yms.map((k, i) => R.reduce((t, r) => t + r.pp[i], 0))); T.proy = proyOf(T);
+    const sN = id => String(id).replace(/\s*\(sin homologar\)$/i, '').replace(/^usados\s+/i, '');
+    const cell = (r, i) => { const c = r.cu[i]; if (r.f != null && i < r.f) return '<span class="muted" title="Sin datos de venta en el dashboard para este mes">s/d</span>'; if (!r.pp[i]) return r.v[i] ? `<span class="muted" title="Sin presupuesto">${fInt(r.v[i])}</span>` : '<span class="muted">—</span>';
+      return `<span title="Venta ${fInt(r.v[i])} · ppto ${fInt(r.pp[i])} · cumplimiento ${fPct(c)}" style="font-weight:650">${fInt(r.v[i])}</span><span style="display:block;font-size:10px;line-height:1.1;color:var(--ink-3);font-weight:400">ppto ${fInt(r.pp[i])}</span><span class="${cuCls(c)}" style="display:block;font-size:11px;line-height:1.15">${c == null || !isFinite(c) ? '—' : nf1.format(c * 100) + ' %'}</span>`; };
+    const pc = c => c == null ? '—' : `<span class="${cuCls(c)}">${fPct(c)}</span>`, mc = MES3[M[curI].m - 1];
+    $('evoPNote').textContent = `Cada mes: UU del dashboard (facturadas netas de NC${curM ? ' + abiertas del mes en curso' : ''}), debajo el presupuesto de UU del control presupuestario y el % de cumplimiento = venta ÷ ppto (verde ≥ 100 %, rojo < 90 %) · YTD ${cy} y 12 m = meses cerrados · s/d = la sucursal aún no tiene ventas en las bases cargadas ese mes (no suma al total)`;
+    sortTable(tb, 'evoppto', [{ k: 'id', t: 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b title="${esc(r.id)}">${esc(sN(r.id))}</b> <span class="muted" style="font-size:10.5px">${esc(r.ciudad)}</span>` },
+      ...M.map((o, i) => ({ k: 'c' + i, t: mLab(o, i), c: 1, v: r => r.cu[i], f: r => o.cur ? `<b>${cell(r, i)}</b>` : cell(r, i) })),
+      { k: 'ppA', t: `Ppto ${mc}`, c: 1, v: r => r.pp[curI], f: r => r.pp[curI] ? `<b>${fInt(r.pp[curI])}</b>` : '—' },
+      { k: 'vA', t: 'Venta', c: 1, v: r => r.v[curI], f: r => fInt(r.v[curI]) },
+      { k: 'fal', t: 'Faltan', c: 1, v: r => r.pp[curI] - r.v[curI], f: r => r.pp[curI] ? (r.pp[curI] - r.v[curI] > 0 ? fInt(r.pp[curI] - r.v[curI]) : '<span class="pos">✓</span>') : '—' },
+      ...(curM ? [{ k: 'proy', t: 'Proy. cierre', c: 1, f: r => r.proy == null ? '—' : fInt(Math.round(r.proy)) },
+        { k: 'cP', t: 'Cumpl. proy.', c: 1, v: r => r.pp[curI] && r.proy != null ? r.proy / r.pp[curI] : null, f: r => r.pp[curI] && r.proy != null ? `<b class="${cuCls(r.proy / r.pp[curI])}">${fPct(r.proy / r.pp[curI])}</b>` : '—' }] : []),
+      { k: 'ytd', t: `YTD ${cy}`, c: 1, v: r => r.cuY, f: r => r.pY ? `${fInt(r.vY)} / ${fInt(r.pY)}<span style="display:block;font-size:11px">${pc(r.cuY)}</span>` : '—' },
+      { k: 'cu3', t: 'Cumpl. 3 m', c: 1, f: r => pc(r.cu3) },
+      { k: 'cu12', t: 'Cumpl. 12 m', c: 1, f: r => pc(r.cu12) },
+      { k: 'nOk', t: 'Logrados', c: 1, v: r => r.nOk, f: r => r.nMt ? `${r.nOk} de ${r.nMt}` : '—' }], R, T, { k: curM ? 'cP' : 'c11', asc: false });
+    const sc = Object.entries(Q.sinC).filter(([n, v]) => v > 0);
+    const noP = X.sucs.filter(o => o.v.some(x => x) && !R.some(r => r.id === o.id)).map(o => sN(o.id));
+    $('evoPSin').innerHTML = (noP.length ? `Sucursales con venta y sin presupuesto de UU (no suman en el total): ${esc(noP.join(', ').replace(/\.+$/, ''))}. ` : '') +
+      (sc.length ? `Presupuesto del control presupuestario sin sucursal equivalente en el dashboard: ${esc(sc.map(([n, v]) => n.replace(/^(ACSA|LCAR)\s*-\s*/i, '') + ' (' + fInt(v) + ' UU año)').join(' · '))}.` : '');
+  }
   function renderEvoDet() {
     const X = CORE.evoDetalle(MODEL, STATE), M = X.months;
     if (evoSel && !X.sucs.some(o => o.id === evoSel)) evoSel = null;
@@ -14073,6 +14137,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { k: 'cu3', t: 'Cumpl. 3 m', c: 1, f: r => r.cu3 == null ? '—' : `<span class="${cuCls(r.cu3)}">${fPct(r.cu3)}</span>` },
       { k: 'cu12', t: 'Cumpl. 12 m', c: 1, f: r => r.cu12 == null ? '—' : `<span class="${cuCls(r.cu12)}">${fPct(r.cu12)}</span>` },
       { k: 'nOk', t: 'Logrados', c: 1, v: r => r.nOk, f: r => r.nMt ? `${r.nOk} de ${r.nMt}` : '—' }], MR, MT, { k: curM ? 'cP' : 'c11', asc: false });
+    try { renderEvoPpto(X, M, mLab, cuCls, curI, curM, proyOf); } catch (e) { console.error(e); }
     $('evoSTitle').textContent = 'Evolutivo por sucursal · últimos 12 meses';
     $('evoSNote').textContent = `Mes actual = facturadas netas al día ${X.D} + abiertas · promedios = meses cerrados · clic en una sucursal para ver sus vendedores`;
     sortTable($('evoSuc'), 'evosuc', cols({ k: 'id', t: 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b>${esc(r.id)}</b> <span class="muted" style="font-size:10.5px">${esc(r.ciudad)}</span>` }), X.sucs, X.T, { k: 'm11', asc: false },
