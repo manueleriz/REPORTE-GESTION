@@ -5819,7 +5819,9 @@ const CORE = (() => {
     const ZM = zDef.filter(z => z.ids.some(id => zn(id) && !/concep/i.test(zn(id)))).map(mz);
     const sumS = key => Object.fromEntries(allK.flatMap(YMs).map(k => { const v = ZM.map(z => z[key][k]); return [k, v.some(x => x == null) ? null : v.reduce((t, x) => t + x, 0)]; }));
     const mtab = { yN, yP, nat: series(k => S.nat[k] ?? null, allK), am: series(k => AM[k] ?? null, allK), sNac: series(sNac, allK), hasAm: Object.keys(AM).length > 0,
-      zonas: ZM, tot: { name: 'Total Longitudinal', mkt: sumS('mkt'), uu: sumS('uu'), pot: sumS('pot') }, lastMkt: okYM[okYM.length - 1], filled: [...filled],
+      zonas: ZM, tot: { name: 'Total Longitudinal', mkt: sumS('mkt'), uu: sumS('uu'), pot: sumS('pot') },
+      regNac: (() => { const R = [['Maule', 'MAULE'], ['Ñuble', 'NUBLE'], ['Bío Bío', 'BIO BIO']].map(([nm, key]) => ({ nm, reg: series(regTr(key), allK) })).filter(o => Object.values(o.reg).some(v => v != null));
+        return R.length > 1 ? [...R, { nm: `Total ${R.length} regiones`, reg: Object.fromEntries(allK.flatMap(YMs).map(k => { const v = R.map(o => o.reg[k]); return [k, v.some(x => x == null) ? null : v.reduce((t, x) => t + x, 0)]; })) }] : R; })(), lastMkt: okYM[okYM.length - 1], filled: [...filled],
       lastSale: md ? (md.d >= dim(md.y, md.m) ? md.y * 100 + md.m : (md.m === 1 ? (md.y - 1) * 100 + 12 : md.y * 100 + md.m - 1)) : null };   // último mes cerrado con ventas
     return { hasData: true, ym, y: Math.floor(ym / 100), m: ym % 100, pm: prev(ym), pa: py(ym), selYM, lastYM: okYM[okYM.length - 1], rows, tot, zonas, evo, dif, mkt, mtab, regs: SR.map(r => ({ key: r.key, name: r.name })), natYM: S.nat[ym] ?? null, sucAll };
   }
@@ -12541,11 +12543,16 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       return r;
     };
     { const p2 = v => v == null ? '' : nf2.format(v * 100) + '%', dpp = v => v == null ? '' : `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${nf2.format(v * 100)} pp</span>`;
-      z += `<tr class="zh"><td colspan="14">Resumen share por región</td></tr>`;
-      [...T.zonas, T.tot].forEach((Z, i, A) => { const sA = m => Z.mkt[kP(m)] && Z.uu[kP(m)] != null ? Z.uu[kP(m)] / Z.mkt[kP(m)] : null, sB = m => m <= nMax && Z.mkt[kN(m)] && Z.uu[kN(m)] != null ? Z.uu[kN(m)] / Z.mkt[kN(m)] : null;
-        const tt = kf => { const mk = sumTo(Z.mkt, kf, nMax), u = sumTo(Z.uu, kf, nMax); return mk && u != null ? u / mk : null; }, tA = tt(kP), tB = tt(kN);
-        const row = (l, f, t, fm, cls) => `<tr class="sub${cls || ''}"><td class="lb">${l}</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${fm(f(j + 1))}</td>`).join('')}<td class="acc">${fm(t)}</td></tr>`, nm = esc(Z.name), b = i === A.length - 1;
-        z += row(`<b>${nm}</b> · Share ${T.yP}`, sA, tA, p2) + row(`<b>${nm}</b> · Share ${T.yN}`, sB, tB, p2) + row(`<b>${nm}</b> · Variación share`, m => sA(m) != null && sB(m) != null ? sB(m) - sA(m) : null, tA != null && tB != null ? tB - tA : null, dpp, ' sep'); }); }
+      const row = (l, f, t, fm, cls) => `<tr class="sub${cls || ''}"><td class="lb">${l}</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${fm(f(j + 1))}</td>`).join('')}<td class="acc">${fm(t)}</td></tr>`;
+      const tri = (nm, lbl, lv, num, den) => { const sA = m => den[kP(m)] && num[kP(m)] != null ? num[kP(m)] / den[kP(m)] : null, sB = m => m <= nMax && den[kN(m)] && num[kN(m)] != null ? num[kN(m)] / den[kN(m)] : null;
+        const tt = kf => { const d = sumTo(den, kf, nMax), n = sumTo(num, kf, nMax); return d && n != null ? n / d : null; }, tA = tt(kP), tB = tt(kN);
+        return row(`<b>${nm}</b> · ${lbl} ${T.yP}`, sA, tA, p2) + row(`<b>${nm}</b> · ${lbl} ${T.yN}`, sB, tB, p2) + row(`<b>${nm}</b> · ${lv}`, m => sA(m) != null && sB(m) != null ? sB(m) - sA(m) : null, tA != null && tB != null ? tB - tA : null, dpp, ' sep'); };
+      // 1) peso de cada región en el mercado nacional: transferencias de la región ÷ transferencias de todo Chile. No depende de los filtros (Manuel 04-12)
+      z += `<tr class="zh"><td colspan="14">Share de la región en el mercado nacional <span class="muted" style="font-weight:500;font-size:11px">· transferencias de usados de la región ÷ transferencias de todo Chile · no cambia con los filtros</span></td></tr>`;
+      (T.regNac || []).forEach(o => { z += tri(esc(o.nm), 'Share', 'Variación share', o.reg, T.nat); });
+      // 2) share Americar en la región: venta Americar ÷ transferencias de la región (Los Ángeles: sobre su parte del Bío Bío) · sí cambia con el filtro de sucursal
+      z += `<tr class="zh"><td colspan="14">Share Americar en la región <span class="muted" style="font-weight:500;font-size:11px">· UU Americar (según filtros) ÷ transferencias de la región</span></td></tr>`;
+      (T.zonas.length > 1 ? [...T.zonas, T.tot] : T.zonas).forEach(Z => { z += tri(esc(Z.name), 'Share Americar', 'Variación share Americar', Z.uu, Z.mkt); }); }
     z += T.zonas.map(Z => block(Z)).join('') + block(T.tot, true);
     $('mzTbl').innerHTML = z + '</tbody>';
     $('mzNote').textContent = 'Venta = UU Americar de la zona (Quiter + Llaima − NC) · share = venta ÷ mercado de la zona · variación share en puntos porcentuales vs año anterior' + (T.filled && T.filled.length ? ` · meses sin ventas en Quiter tomados de SHARE USADOS.xlsx: ${[...new Set(T.filled.map(x => x.split(' ').slice(0, -1).join(' ')))].join(', ')}` : '');
