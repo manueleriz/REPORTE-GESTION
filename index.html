@@ -386,7 +386,7 @@ function fTxt(f) { return String(f || '').split('|').join(' + '); }
 .fmp .fmpB button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
 .fmp .fmpN{flex:1;color:var(--ink-3);font-size:12px}
 </style>
-<style>.tfuuT td{padding:3px 6px;text-align:right;vertical-align:top;border-bottom:1px solid var(--line)}.tfuuT td.l{text-align:left}.tfuuT .tfs{font-size:10.5px;color:var(--ink-3);font-weight:400}.tfuuT td.tfv{overflow:hidden;text-overflow:ellipsis}.tfuuT td.tfv .tfs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>
+<style>.ddn{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.ddn.on{color:var(--s-meta);text-decoration:underline solid}.tfuuT td{padding:3px 6px;text-align:right;vertical-align:top;border-bottom:1px solid var(--line)}.tfuuT td.l{text-align:left}.tfuuT .tfs{font-size:10.5px;color:var(--ink-3);font-weight:400}.tfuuT td.tfv{overflow:hidden;text-overflow:ellipsis}.tfuuT td.tfv .tfs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>
 <style>.gdT{border-collapse:collapse;font-size:11px;width:100%}.gdT th{position:sticky;top:0;background:var(--surface-2);padding:3px 5px;text-align:left;font-size:10.5px;color:var(--ink-2);border-bottom:1px solid var(--line);white-space:nowrap}.gdT td{padding:3px 5px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);white-space:normal}.gdT .r{text-align:right}.gdT .m{font-size:10px;color:var(--ink-3)}</style>
 </head>
 <body>
@@ -5852,7 +5852,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -6528,9 +6528,9 @@ const CORE = (() => {
   // ---- Detalle de UU del cuadro "sólo facturado" (Manuel 03-12) ----
   let TF_UU = null;
   const tfSucs = n => { const S = new Set(), go = x => { if (x.level === 2) S.add(x.name); (x.kids || []).forEach(go); }; go(n); return S; };
-  function tfUU(S, cs) {
+  function tfUU(S, cs, L0, OP, ttl) {
     const D = RESULT.D, pN = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const L = MODEL.sales.filter(r => r.y === STATE.y && r.m === STATE.m && r.d <= D && S.has(r.s)).sort((a, b) => a.s.localeCompare(b.s) || a.d - b.d);
+    const L = (L0 || MODEL.sales.filter(r => r.y === STATE.y && r.m === STATE.m && r.d <= D && S.has(r.s))).slice().sort((a, b) => a.s.localeCompare(b.s) || (a.y * 10000 + a.m * 100 + a.d) - (b.y * 10000 + b.m * 100 + b.d));
     const CO = new Map(); for (const o of MODEL.oppCo || []) if (o.ref) CO.set(String(o.ref), o);
     const GPA = {}; for (const g of MODEL.gp || []) (GPA[g.pat] || (GPA[g.pat] = [])).push(g);
     const dN = k => Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 864e5;
@@ -6564,6 +6564,9 @@ const CORE = (() => {
       `<colgroup><col style="width:15%"><col style="width:9%"><col style="width:22%"><col><col><col><col><col><col style="width:5.5%"><col style="width:7%"><col style="width:7%"></colgroup>` +
       `<thead><tr>${H.map((t, i) => `<th style="position:sticky;top:0;background:var(--surface-2);padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink-2);text-align:${i < 3 || i > 8 ? 'left' : 'right'};white-space:nowrap">${t[0]}${t[1] ? `<div class="tfs" style="font-weight:400">${t[1]}</div>` : ''}</th>`).join('')}</tr></thead>` +
       `<tbody>${rw || `<tr><td colspan="11" class="muted" style="padding:8px">Sin UU facturadas en el período</td></tr>`}${L.length ? tot : ''}</tbody></table></div>` +
+      (ttl ? `<div style="font-size:11.5px;font-weight:700;padding:6px 0 0;contain:inline-size;white-space:normal">${ttl}</div>` : '') +
+      (OP && OP.length ? `<div style="contain:inline-size;padding-top:6px"><div style="font-size:11.5px;font-weight:700;padding-bottom:2px">Abiertas (${fInt(OP.length)}) · oportunidades Llaima del mes aún sin facturar</div><table class="tfuuT" style="border-collapse:collapse;font-size:11.5px;width:100%"><thead><tr>${['Sucursal', 'Creada', 'Vendedor', 'Patente', 'Referencia', 'Marca', 'Cliente', 'Etapa'].map(t => `<th style="text-align:left;padding:3px 6px;font-size:11px;color:var(--ink-2);border-bottom:1px solid var(--line)">${t}</th>`).join('')}</tr></thead><tbody>` +
+        OP.slice().sort((a, b) => String(a.s).localeCompare(String(b.s)) || (a.fk || 0) - (b.fk || 0)).map(o => `<tr><td class="l">${esc(o.s)}</td><td class="l">${o.fk ? `${o.fk % 100}-${Math.floor(o.fk / 100) % 100}` : ''}</td><td class="l">${esc(o.r || '')}</td><td class="l"><b>${esc(o.pat || '')}</b></td><td class="l">${esc(o.ref || '')}</td><td class="l">${esc(o.ma || '')}</td><td class="l">${esc(o.cli || '')}</td><td class="l">${esc(o.et || '')}</td></tr>`).join('') + `</tbody></table></div>` : '') +
       `<div class="muted" style="font-size:11px;padding-top:4px;contain:inline-size;white-space:normal">Montos en M$ (miles de pesos) · precio lista, costo, descuento, bono financiera y MG1 vienen de Llaima (sin dato: —) · MG1 % del total = MG1 ÷ precio lista de las UU con dato · GP: EF = Excellence Full, Acot. = Acotada, Exp. = Expert (2a/3a = bianual/trianual), emitido desde 30 días antes de la factura · pasa el mouse sobre el seguro o la GP para ver el nombre completo</div></td></tr>`;
   }
   function renderTblFac() {
@@ -8552,17 +8555,30 @@ const CORE = (() => {
   const mm = v => v == null ? '' : nf1.format(v / 1e6);
   const mil = v => v == null ? '' : nf0.format(Math.round(v / 1e3));
   const SORTS = {};
+  // detalle al pinchar números (Manuel 04-12): DDS[tabla] = 'fila#columna' abierta; ddSales arma la lista de ventas y abiertas
+  const DDS = {};
+  function ddSales({ sucs, rut, y, m, dmax, cur }) {
+    const RR = MODEL.respRut || {}, S = sucs ? new Set(sucs) : null, vOk = r => !rut || (r.v ? r.v === rut : r.src && RR[r.r] === rut);
+    const L = MODEL.sales.filter(r => r.g && r.y === y && r.m === m && (!dmax || r.d <= dmax) && (!S || S.has(r.s)) && vOk(r));
+    const OP = cur ? (CORE.oppsFor(MODEL, y, m) || []).filter(o => (!S || S.has(o.s)) && (!rut || RR[o.r] === rut)) : [];
+    return { L, OP };
+  }
   function sortTable(el, id, cols, rows, tot, def, opts = {}) {
     const st = SORTS[id] || (SORTS[id] = { ...def });
     const c = cols.find(c => c.k === st.k) || cols[0];
     const val = r => c.v ? c.v(r) : r[c.k];
     rows = [...rows].sort((a, b) => { const x = val(a), y = val(b); const r = typeof x === 'string' ? x.localeCompare(y, 'es') : (x ?? -1e15) - (y ?? -1e15); return st.asc ? r : -r; });
     const al_ = cc => cc.c ? 'text-align:center;width:1%;padding-left:8px;padding-right:8px' : cc.l ? 'text-align:left' : '';
-    const td = (cc, r) => `<td class="num" style="${al_(cc)}">${cc.f(r)}</td>`;
-    const body = rows.map(r => `<tr class="l2${opts.click ? ' clk' : ''}" ${opts.click ? `data-id="${esc(r.id)}"` : ''}>${cols.map(cc => td(cc, r)).join('')}</tr>` + (opts.after ? opts.after(r, cols) : '')).join('');
+    const ddOn = !!(opts.dd && opts.ddK), dsel = DDS[id], ridOf = (r, isT) => isT ? '__tot' : String(r.id);
+    const td = (cc, r, isT) => { const x = cc.f(r); if (!ddOn || !opts.ddK.has(cc.k)) return `<td class="num" style="${al_(cc)}">${x}</td>`;
+      const key = ridOf(r, isT) + '#' + cc.k; return `<td class="num" style="${al_(cc)}"><span data-dd="${esc(key)}" class="ddn${dsel === key ? ' on' : ''}" title="Clic para ver el detalle">${x}</span></td>`; };
+    const ddRow = (r, isT) => { if (!ddOn || !dsel || dsel.slice(0, dsel.lastIndexOf('#')) !== ridOf(r, isT)) return ''; const k = dsel.slice(dsel.lastIndexOf('#') + 1), cc = cols.find(c => c.k === k); if (!cc) return '';
+      const q = opts.dd(r, cc, isT); return q ? tfUU(null, cols.length, q.L || [], q.OP || [], q.t || '') : ''; };
+    const body = rows.map(r => `<tr class="l2${opts.click ? ' clk' : ''}" ${opts.click ? `data-id="${esc(r.id)}"` : ''}>${cols.map(cc => td(cc, r)).join('')}</tr>` + ddRow(r) + (opts.after ? opts.after(r, cols) : '')).join('');
     el.classList.add('flat');
-    el.innerHTML = `<thead><tr>${cols.map(cc => `<th data-k="${cc.k}" class="${cc.k === st.k ? 'sorted' + (st.asc ? ' asc' : '') : ''}" style="${al_(cc)}">${cc.t}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length}" class="muted" style="text-align:center;padding:20px">Sin datos</td></tr>`}${tot ? `<tr class="tot">${cols.map(cc => td(cc, tot)).join('')}</tr>` : ''}</tbody>`;
+    el.innerHTML = `<thead><tr>${cols.map(cc => `<th data-k="${cc.k}" class="${cc.k === st.k ? 'sorted' + (st.asc ? ' asc' : '') : ''}" style="${al_(cc)}">${cc.t}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length}" class="muted" style="text-align:center;padding:20px">Sin datos</td></tr>`}${tot ? `<tr class="tot">${cols.map(cc => td(cc, tot, true)).join('')}</tr>` + ddRow(tot, true) : ''}</tbody>`;
     el.onclick = e => {
+      const dd = e.target.closest('[data-dd]'); if (dd && ddOn) { e.stopPropagation(); DDS[id] = DDS[id] === dd.dataset.dd ? null : dd.dataset.dd; if (opts.onSort) opts.onSort(); else renderTab(); return; }
       const act = e.target.closest('[data-act]');
       if (act && opts.cellClick) { opts.cellClick(act.dataset); return; }
       const th = e.target.closest('th');
@@ -14213,7 +14229,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       if (id) { const k = id + '|' + r[0]; P[k] = (P[k] || 0) + r[4]; } else { const n = C.sucs[r[2]].n; sinC[n] = (sinC[n] || 0) + r[4]; } }
     return { P, sinC, map };
   }
-  function renderEvoPpto(X, M, mLab, cuCls, curI, curM, proyOf) {
+  function renderEvoPpto(X, M, mLab, cuCls, curI, curM, proyOf, evoDK, evoDD) {
     const tb = $('evoPpto'); if (!tb) return;
     const Q = cdgPptoUU();
     if (!Q) { tb.innerHTML = '<tr><td class="muted" style="padding:10px">El control presupuestario no trae presupuesto de UU (cuenta 1 UNIDADES VENDIDAS).</td></tr>'; $('evoPNote').textContent = ''; $('evoPSin').textContent = ''; return; }
@@ -14242,7 +14258,8 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { k: 'ytd', t: `YTD ${cy}`, c: 1, v: r => r.cuY, f: r => r.pY ? `${fInt(r.vY)} / ${fInt(r.pY)}<span style="display:block;font-size:11px">${pc(r.cuY)}</span>` : '—' },
       { k: 'cu3', t: 'Cumpl. 3 m', c: 1, f: r => pc(r.cu3) },
       { k: 'cu12', t: 'Cumpl. 12 m', c: 1, f: r => pc(r.cu12) },
-      { k: 'nOk', t: 'Logrados', c: 1, v: r => r.nOk, f: r => r.nMt ? `${r.nOk} de ${r.nMt}` : '—' }], R, T, { k: curM ? 'cP' : 'c11', asc: false });
+      { k: 'nOk', t: 'Logrados', c: 1, v: r => r.nOk, f: r => r.nMt ? `${r.nOk} de ${r.nMt}` : '—' }], R, T, { k: curM ? 'cP' : 'c11', asc: false },
+      { onSort: renderEvoDet, ddK: evoDK, dd: (r, cc, isT) => evoDD(isT ? R.map(o => o.id) : [r.id], null, cc, isT ? 'Total' : r.id) });
     const sc = Object.entries(Q.sinC).filter(([n, v]) => v > 0);
     const noP = X.sucs.filter(o => o.v.some(x => x) && !R.some(r => r.id === o.id)).map(o => sN(o.id));
     $('evoPSin').innerHTML = (noP.length ? `Sucursales con venta y sin presupuesto de UU (no suman en el total): ${esc(noP.join(', ').replace(/\.+$/, ''))}. ` : '') +
@@ -14259,6 +14276,10 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { k: 'p12', t: 'Prom. 12 m', f: r => r.p12 == null ? '—' : nf1.format(r.p12) }, { k: 'p6', t: 'Prom. 6 m', f: r => r.p6 == null ? '—' : nf1.format(r.p6) }, { k: 'p3', t: 'Prom. 3 m', f: r => r.p3 == null ? '—' : `<b>${nf1.format(r.p3)}</b>` },
       { k: 'ma', t: `MA ${MES3[X.pm.m - 1]} 1–${X.Dpm}`, f: r => fInt(r.ma) }, { k: 'vMa', t: 'Var. MA', v: r => r.ma > 0 ? r.vMa : null, f: r => r.ma > 0 ? vc(r.vMa, r.ma) : '—' },
       { k: 'aa', t: `AA 1–${X.Dpy}`, f: r => fInt(r.aa) }, { k: 'vAa', t: 'Var. AA', v: r => r.aa > 0 ? r.vAa : null, f: r => r.aa > 0 ? vc(r.vAa, r.aa) : '—' }];
+    // detalle por mes (Manuel 04-12): columnas m0..m11 / c0..c11 → UU facturadas (netas) del mes + abiertas si es el mes en curso
+    const evoDK = new Set(M.flatMap((o, i) => ['m' + i, 'c' + i]));
+    const evoDD = (sucs, rut, cc, lbl) => { const i = +cc.k.slice(1), o = M[i]; if (!o) return null; const q = ddSales({ sucs, rut, y: o.y, m: o.m, dmax: o.cur ? X.D : 0, cur: o.cur });
+      if (lbl) q.t = `${esc(lbl)} · ${mLab(o, i)} · ${fInt(q.L.reduce((t, r) => t + r.g, 0))} UU facturadas netas${q.OP.length ? ` + ${fInt(q.OP.length)} abiertas` : ''}`; return q; };
     // ---- meta comercial y cumplimiento ----
     const cuCls = c => c == null ? '' : c >= 1 ? 'pos' : c >= 0.9 ? '' : 'neg';
     const cuCell = (r, i) => { const c = r.cu[i]; if (!r.mt[i]) return '<span class="muted">—</span>'; return `<span title="Venta ${fInt(r.v[i])} · meta ${fInt(r.mt[i])} · cumplimiento ${fPct(c)}" style="font-weight:650">${fInt(r.v[i])}</span><span class="cumt" style="display:block;font-size:10px;line-height:1.1;color:var(--ink-3);font-weight:400">meta ${fInt(r.mt[i])}</span><span class="cumt ${cuCls(c)}" style="display:block;font-size:11px;line-height:1.15">${c == null || !isFinite(c) ? '—' : nf1.format(c * 100) + ' %'}</span>`; };   // UU realizadas, debajo meta y debajo cumplimiento % con 1 decimal (Manuel 31-10; antes % con la meta debajo, 20-10)
@@ -14275,12 +14296,13 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
         { k: 'cP', t: 'Cumpl. proy.', c: 1, v: r => r.mt[curI] && r.proy != null ? r.proy / r.mt[curI] : null, f: r => r.mt[curI] && r.proy != null ? `<b class="${cuCls(r.proy / r.mt[curI])}">${fPct(r.proy / r.mt[curI])}</b>` : '—' }] : []),
       { k: 'cu3', t: 'Cumpl. 3 m', c: 1, f: r => r.cu3 == null ? '—' : `<span class="${cuCls(r.cu3)}">${fPct(r.cu3)}</span>` },
       { k: 'cu12', t: 'Cumpl. 12 m', c: 1, f: r => r.cu12 == null ? '—' : `<span class="${cuCls(r.cu12)}">${fPct(r.cu12)}</span>` },
-      { k: 'nOk', t: 'Logrados', c: 1, v: r => r.nOk, f: r => r.nMt ? `${r.nOk} de ${r.nMt}` : '—' }], MR, MT, { k: curM ? 'cP' : 'c11', asc: false });
-    try { renderEvoPpto(X, M, mLab, cuCls, curI, curM, proyOf); } catch (e) { console.error(e); }
+      { k: 'nOk', t: 'Logrados', c: 1, v: r => r.nOk, f: r => r.nMt ? `${r.nOk} de ${r.nMt}` : '—' }], MR, MT, { k: curM ? 'cP' : 'c11', asc: false },
+      { onSort: renderEvoDet, ddK: evoDK, dd: (r, cc, isT) => evoDD(isT ? MR.map(o => o.id) : [r.id], null, cc, isT ? 'Total' : r.id) });
+    try { renderEvoPpto(X, M, mLab, cuCls, curI, curM, proyOf, evoDK, evoDD); } catch (e) { console.error(e); }
     $('evoSTitle').textContent = 'Evolutivo por sucursal · últimos 12 meses';
     $('evoSNote').textContent = `Mes actual = facturadas netas al día ${X.D} + abiertas · promedios = meses cerrados · clic en una sucursal para ver sus vendedores`;
     sortTable($('evoSuc'), 'evosuc', cols({ k: 'id', t: 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b>${esc(r.id)}</b> <span class="muted" style="font-size:10.5px">${esc(r.ciudad)}</span>` }), X.sucs, X.T, { k: 'm11', asc: false },
-      { click: id => { evoSel = evoSel === id ? null : id; evoVSel = null; renderEvoDet(); } });
+      { click: id => { evoSel = evoSel === id ? null : id; evoVSel = null; renderEvoDet(); }, onSort: renderEvoDet, ddK: evoDK, dd: (r, cc, isT) => evoDD(isT ? X.sucs.map(o => o.id) : [r.id], null, cc, isT ? 'Total' : r.id) });
     $('evoSuc').querySelectorAll('tr.clk').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === evoSel));
     const L = X.sellers.filter(o => !evoSel || o.suc === evoSel).map(o => ({ ...o, id: o.rut }));
     const TV = L.reduce((t, o) => { o.v.forEach((x, i) => t.v[i] += x); t.ma += o.ma; t.aa += o.aa; t.act += o.act; ['p12', 'p6', 'p3'].forEach(k => t[k] += o[k] || 0); return t; }, { id: 'Total', nombre: 'Total', suc: '', v: new Array(12).fill(0), ma: 0, aa: 0, act: 0, p12: 0, p6: 0, p3: 0 });
@@ -14290,7 +14312,8 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     $('evoVReset').hidden = !evoSel; $('evoVReset').onclick = () => { evoSel = null; evoVSel = null; renderEvoDet(); };
     const nm = n => { const t = String(n || '').split(/\s+/).filter(Boolean); return t.length <= 2 ? t.join(' ') : `${t[0]} ${t[t.length >= 4 ? 2 : 1]}`; };
     sortTable($('evoVen'), 'evoven', [{ k: 'nombre', t: 'Vendedor', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<span title="${esc(r.nombre)}">${esc(nm(r.nombre))}</span>` }, { k: 'suc', t: 'Sucursal', l: 1, f: r => esc(r.suc || '') },
-      ...cols({}).slice(1)], L, TV, { k: 'm11', asc: false }, { click: id => { evoVSel = evoVSel === id ? null : id; renderEvoDet(); } });
+      ...cols({}).slice(1)], L, TV, { k: 'm11', asc: false }, { click: id => { evoVSel = evoVSel === id ? null : id; renderEvoDet(); }, onSort: renderEvoDet, ddK: evoDK,
+        dd: (r, cc, isT) => { if (!isT) return evoDD([r.suc], r.rut, cc, r.nombre); const i = +cc.k.slice(1), q = { L: [], OP: [] }; for (const o of L) { const a = evoDD([o.suc], o.rut, cc, ''); q.L.push(...a.L); q.OP.push(...a.OP); } q.t = `Total vendedores · ${mLab(M[i], i)} · ${fInt(q.L.reduce((t, r) => t + r.g, 0) + q.OP.length)} UU`; return q; } });
     if (evoVSel && !L.some(o => o.id === evoVSel)) evoVSel = null;
     $('evoVen').querySelectorAll('tr.clk').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === evoVSel));
     // gráfico del detalle por vendedor
