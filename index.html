@@ -9321,10 +9321,10 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     $('gtCmp').onclick = e => { const tr = e.target.closest('tr.clk[data-k]'); if (!tr) return; const k = tr.dataset.k; GTC_OPEN.has(k) ? GTC_OPEN.delete(k) : GTC_OPEN.add(k); renderGp(); };
 
     // ---- gráfico combinado: barras UU y GP (eje izq.) + líneas % penetración y % Excellence (eje der.) ----
-    const M = R.evo.filter(o => emi(o) > 0), cA = 'var(--ink-3)', cU = 'var(--s-proy)', cG = 'var(--fi-1)', cT = '#e0a100', cE = 'var(--s-line)';
+    const M = R.evo.filter(o => emi(o) > 0), cA = 'var(--ink-3)', cU = 'var(--s-proy)', cG = 'var(--fi-1)', cT = '#e0a100', cE = '#159a8a';
     $('gtLeg').innerHTML = `<span><i style="background:${cU}"></i>UU vendidas</span><span><i style="background:${cA}"></i>Acotada</span><span><i style="background:${cG}"></i>Upselling</span>` +
       `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${cT}" stroke-width="2.5"/><circle cx="11" cy="6" r="3.5" fill="${cT}"/></svg>% Upselling (meta 45 %)</span>` +
-      `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${cE}" stroke-width="2.5"/><circle cx="11" cy="6" r="3.5" fill="${cE}"/></svg>% Excellence (meta 35 %)</span>`;
+      `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${cE}" stroke-width="2.5" stroke-dasharray="5 3"/><rect x="7.5" y="2.5" width="7" height="7" fill="${cE}"/></svg>% Excellence (meta 35 %)</span>`;
     const box = $('gtChart'), W = Math.max(box.clientWidth || 900, 320), H = 380, mg = { t: 20, r: 70, b: 30, l: 16 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
     const gw = iw / Math.max(1, M.length), bw = Math.min(24, gw * 0.24), X = i => mg.l + gw * i + gw / 2;
     const mx = Math.max(1, ...M.map(o => o.uu)), yv = v => base - Math.max(0, v) / mx * ih * 0.55;          // barras en el 55 % inferior
@@ -9338,9 +9338,10 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" font-size="11" fill="var(--ink)">${MES3[o.id % 100 - 1]}</text>`;
       if (i === 0 || o.id % 100 === 1) s += `<text x="${cx}" y="${base + 28}" text-anchor="middle" font-size="10" fill="var(--ink-3)">${Math.floor(o.id / 100)}</text>`; });
     ser.forEach(([c, fn, meta], si) => { const pts = M.map((o, i) => [X(i), yp(fn(o))]);
-      if (pts.length > 1) s += `<path d="${smoothPath(pts)}" fill="none" stroke="${c}" stroke-width="2.5"/>`;
+      if (pts.length > 1) s += `<path d="${smoothPath(pts)}" fill="none" stroke="${c}" stroke-width="2.5"${si ? ' stroke-dasharray="7 4"' : ''}/>`;
       pts.forEach((p, i) => { const v = fn(M[i]), other = ser[1 - si][1](M[i]), up = v >= other;
-        s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${c}"/><text x="${p[0]}" y="${up ? p[1] - 8 : p[1] + 16}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${v >= meta ? 'var(--ink)' : 'var(--bad)'}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${fPct(v)}</text>`; }); });
+        s += (si ? `<rect x="${p[0] - 4}" y="${p[1] - 4}" width="8" height="8" fill="${c}"/>` : `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${c}"/>`) +
+          `<text x="${p[0]}" y="${up ? p[1] - 8 : p[1] + 17}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${c}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${v < meta ? '<tspan fill="var(--bad)">▼</tspan>' : ''}${fPct(v)}</text>`; }); });
     s += `<line class="xh" y1="${mg.t}" y2="${base}" stroke="var(--ink-3)" stroke-dasharray="3 3" visibility="hidden"/>`;
     M.forEach((o, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
     box.innerHTML = s + '</svg>';
