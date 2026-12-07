@@ -8438,16 +8438,20 @@ const CORE = (() => {
       function nxShrCombo() {
         const EM = E.slice(-24), MS = STATE.nueMarca, skip = MS === 'TOTAL' || MS === 'OTRAS', one = MS && MS !== 'NUESTRAS' && !skip ? (NX_MN[MS] || MS) : null;
         const tot = e => { let u = 0, m = 0; for (const k of RK) { if (e[k].mkt == null) return null; u += e[k].uu; m += e[k].mkt; } return m ? { u, m, s: u / m } : null; };
-        // 1) barras apiladas UU por región + línea share total en la región
-        $('nxShrT').textContent = 'UU por región y share en la región';
-        $('nxShrLeg').innerHTML = RK.map(k => `<span><i style="background:${NX_COL[k]}"></i>UU ${esc(nm(k))}</span>`).join('') + `<span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#1e293b" stroke-width="2.5"/><circle cx="13" cy="6" r="3.5" fill="#1e293b"/></svg>Share total en la región</span>`;
+        const prevK = x => x % 100 === 1 ? x - 89 : x - 1;
+        const brs = (k, ym) => one ? [one] : [...new Set(V.filter(v => v.reg === k && (v.ym === ym || v.ym === prevK(ym) || v.ym === prevK(prevK(ym)))).map(v => v.marca))];
+        const shB = (ks, ym) => { const R = RV[ym]; if (skip || !R || !R.rb) return null; let u = 0, m = 0; for (const k of ks) { const B = new Set(brs(k, ym)); u += V.filter(v => v.reg === k && v.ym === ym && B.has(v.marca)).reduce((a, v) => a + v.uu, 0); m += [...B].reduce((a, b) => a + ((R.rb[k] || {})[b] || 0), 0); } return m ? { u, m, s: u / m } : null; };
+        // 1) barras apiladas UU por región + línea share total en la región + línea share total en la marca
+        $('nxShrT').textContent = 'UU por región · share en la región y share en la marca';
+        $('nxShrLeg').innerHTML = RK.map(k => `<span><i style="background:${NX_COL[k]}"></i>UU ${esc(nm(k))}</span>`).join('') + `<span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#1e293b" stroke-width="2.5"/><circle cx="13" cy="6" r="3.5" fill="#1e293b"/></svg>Share total en la región</span><span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#db2777" stroke-width="2.5" stroke-dasharray="6 4"/><rect x="9.5" y="2.5" width="7" height="7" fill="#db2777"/></svg>Share total en la marca (${one ? esc(one) : 'nuestras marcas'}; meses RVM)</span>`;
         { const box = $('nxShrChart'), W = Math.max(box.clientWidth || 900, 360), H = 380, mg = { t: 16, r: 16, b: 34, l: 46 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih, gw = iw / EM.length, Xc = i => mg.l + gw * i + gw / 2;
-          const T = EM.map(tot), barTop = mg.t + ih * 0.36, mxU = Math.max(1, ...EM.map(e => RK.reduce((t, k) => t + (e[k].uu || 0), 0))) * 1.08, yU = v => base - v / mxU * (base - barTop);
+          const T = EM.map(tot), TB = EM.map(e => shB(RK, e.ym)), barTop = mg.t + ih * 0.46, mxU = Math.max(1, ...EM.map(e => RK.reduce((t, k) => t + (e[k].uu || 0), 0))) * 1.08, yU = v => base - v / mxU * (base - barTop);
           const sv = T.filter(Boolean).map(o => o.s); let lo = Math.min(...sv), hi = Math.max(...sv); if (!isFinite(lo)) { lo = 0; hi = 0.01; } if (hi - lo < 0.002) { lo -= 0.001; hi += 0.001; } const pd = (hi - lo) * 0.15; lo = Math.max(0, lo - pd); hi += pd;
-          const lT = mg.t + 14, lB = barTop - 26, yS = v => lB - (v - lo) / (hi - lo) * (lB - lT);
+          const lT = mg.t + ih * 0.2 + 14, lB = barTop - 24, yS = v => lB - (v - lo) / (hi - lo) * (lB - lT);
+          const bv = TB.filter(Boolean).map(o => o.s); let blo = bv.length ? Math.min(...bv) : 0, bhi = bv.length ? Math.max(...bv) : 0.01; if (bhi - blo < 0.02) { blo -= 0.01; bhi += 0.01; } const bT = mg.t + 14, bB = mg.t + ih * 0.2, yB = v => bB - (v - blo) / (bhi - blo) * (bB - bT);
           let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="UU por región y share en la región">`;
           for (const t of niceTicks(mxU / 1.08, 4)) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${yU(t)}" y2="${yU(t)}" stroke="var(--line)" ${t ? 'stroke-dasharray="2 4"' : ''}/><text x="${mg.l - 6}" y="${yU(t) + 4}" text-anchor="end" font-size="11" fill="var(--ink-3)">${fInt(t)}</text>`;
-          s += `<text x="${mg.l - 6}" y="${barTop - 8}" text-anchor="end" font-size="10" fill="var(--ink-3)">UU</text><text x="${mg.l - 6}" y="${lT}" text-anchor="end" font-size="10" fill="var(--ink-3)">share</text>`;
+          s += `<text x="${mg.l - 6}" y="${barTop - 8}" text-anchor="end" font-size="10" fill="var(--ink-3)">UU</text><text x="${mg.l - 6}" y="${lT}" text-anchor="end" font-size="10" fill="var(--ink-3)">región</text><text x="${mg.l - 6}" y="${bT}" text-anchor="end" font-size="10" fill="var(--ink-3)">marca</text>`;
           EM.forEach((e, i) => { const bw = Math.min(34, gw * 0.62); let acc = 0; if (e.ym === X.ref) s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="var(--accent-soft)" opacity=".45"/>`;
             for (const k of RK) { const v = e[k].uu || 0; if (v <= 0) continue; const y0 = yU(acc), y1 = yU(acc + v); s += `<rect x="${Xc(i) - bw / 2}" y="${y1}" width="${bw}" height="${y0 - y1}" fill="${NX_COL[k]}" opacity=".85"/>`; if (y0 - y1 >= 13 && RK.length > 1) s += `<text x="${Xc(i)}" y="${y1 + 11}" text-anchor="middle" font-size="9.5" fill="#fff">${fInt(v)}</text>`; acc += v; }
             s += `<text x="${Xc(i)}" y="${yU(acc) - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${fInt(acc)}</text>`;
@@ -8455,20 +8459,14 @@ const CORE = (() => {
           const Q = T.map((o, i) => o ? [Xc(i), yS(o.s), o.s] : null).filter(Boolean);
           if (Q.length > 1) s += `<path d="${smoothPath(Q.map(q => [q[0], q[1]]))}" fill="none" stroke="#1e293b" stroke-width="2.5"/>`;
           for (const q of Q) s += `<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="#1e293b"/><text x="${q[0]}" y="${q[1] - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b" paint-order="stroke" stroke="var(--surface)" stroke-width="3.5" stroke-linejoin="round">${nf1.format(q[2] * 100)}%</text>`;
+          const QB = TB.map((o, i) => o ? [Xc(i), yB(o.s), o.s] : null).filter(Boolean);
+          if (QB.length > 1) s += `<path d="${smoothPath(QB.map(q => [q[0], q[1]]))}" fill="none" stroke="#db2777" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+          for (const q of QB) s += `<rect x="${q[0] - 3.5}" y="${q[1] - 3.5}" width="7" height="7" fill="#db2777"/><text x="${q[0]}" y="${q[1] - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#db2777" paint-order="stroke" stroke="var(--surface)" stroke-width="3.5" stroke-linejoin="round">${nf1.format(q[2] * 100)}%</text>`;
           EM.forEach((e, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
           box.innerHTML = s + '</svg>';
-          box.querySelectorAll('.hit').forEach(el => { const e = EM[+el.dataset.i], o = T[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${MESES[e.m - 1]} ${e.y}</div>` + RK.map(k => `<div class="r"><span style="color:${NX_COL[k]}">${esc(nm(k))}</span><b class="num">${fInt(e[k].uu)} UU · ${fP(e[k].s)}</b></div>`).join('') + `<div class="r"><span><b>Total</b></span><b class="num">${o ? fInt(o.u) + ' / ' + fInt(o.m) + ' · ' + fP(o.s) : '—'}</b></div>`); el.onmouseleave = tipOff; }); }
-        // 2) share en la marca (líneas por región + total), meses con RVM
-        const hz = $('nxZonLeg').previousElementSibling; if (hz) hz.innerHTML = `<h2 style="font-size:14px">Share en la marca · evolutivo</h2><span class="note">Nuestras UU ÷ inscripciones de ${one ? esc(one) : 'nuestras marcas (las vendidas en la región en los últimos 3 meses)'} en la región · RVM, solo meses con RVM</span>`;
-        const prevK = x => x % 100 === 1 ? x - 89 : x - 1;
-        const brs = (k, ym) => one ? [one] : [...new Set(V.filter(v => v.reg === k && (v.ym === ym || v.ym === prevK(ym) || v.ym === prevK(prevK(ym)))).map(v => v.marca))];
-        const shB = (ks, ym) => { const R = RV[ym]; if (!R || !R.rb) return null; let u = 0, m = 0; for (const k of ks) { const B = new Set(brs(k, ym)); u += V.filter(v => v.reg === k && v.ym === ym && B.has(v.marca)).reduce((a, v) => a + v.uu, 0); m += [...B].reduce((a, b) => a + ((R.rb[k] || {})[b] || 0), 0); } return m ? { u, m, s: u / m } : null; };
-        const EB = EM.filter(e => RV[e.ym] && RV[e.ym].rb);
-        if (skip || !EB.length) { $('nxZonLeg').innerHTML = ''; $('nxZonChart').innerHTML = `<div class="muted" style="padding:20px">${skip ? 'Elige una marca o "Nuestras marcas" en el filtro Marca' : 'Sin meses con RVM'}</div>`; return; }
-        const SR = [...RK.map(k => [k, nm(k), [k], NX_COL[k], false]), ['TOT', 'Total', RK, '#1e293b', true]];
-        $('nxZonLeg').innerHTML = SR.map(z => `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${z[3]}" stroke-width="2.5"${z[4] ? ' stroke-dasharray="6 4"' : ''}/></svg>${esc(z[1])}</span>`).join('');
-        lineChart($('nxZonChart'), EB, SR.map(z => ({ get: e => { const o = shB(z[2], e.ym); return o ? o.s : null; }, col: z[3], dash: z[4] })),
-          e => `<div class="h">${MESES[e.m - 1]} ${e.y} · share en la marca</div>` + SR.map(z => { const o = shB(z[2], e.ym); return `<div class="r"><span style="color:${z[3]}">${esc(z[1])}</span><b class="num">${o ? fP(o.s) + ' ' + sm(fInt(o.u) + ' / ' + fInt(o.m)) : '—'}</b></div>`; }).join(''), X.ref, false, true);
+          box.querySelectorAll('.hit').forEach(el => { const e = EM[+el.dataset.i], o = T[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${MESES[e.m - 1]} ${e.y}</div>` + RK.map(k => `<div class="r"><span style="color:${NX_COL[k]}">${esc(nm(k))}</span><b class="num">${fInt(e[k].uu)} UU · ${fP(e[k].s)}</b></div>`).join('') + `<div class="r"><span><b>Total · share en la región</b></span><b class="num">${o ? fInt(o.u) + ' / ' + fInt(o.m) + ' · ' + fP(o.s) : '—'}</b></div>` + (() => { const b = TB[+el.dataset.i]; return `<div class="r"><span style="color:#db2777"><b>Share en la marca</b></span><b class="num">${b ? fInt(b.u) + ' / ' + fInt(b.m) + ' · ' + fP(b.s) : 'sin RVM'}</b></div>`; })()); el.onmouseleave = tipOff; }); }
+        // 2) (Manuel 07-12) sin gráfico aparte de share en la marca: va como línea en el gráfico 1
+        { const hz = $('nxZonLeg').previousElementSibling; if (hz) hz.style.display = 'none'; $('nxZonLeg').style.display = 'none'; $('nxZonChart').closest('.chart-box').style.display = 'none'; }
       }
       const M13 = E.slice(-13), dk = NX_DD.shr;
       let body = '';
