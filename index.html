@@ -8400,13 +8400,33 @@ const CORE = (() => {
       const merDet0x = (k, b, ym) => { const R = RV[ym]; if (!R || !R.rcb) return ''; const mc = {}; for (const [key, o] of Object.entries(R.rcb)) { const r = key.slice(0, key.indexOf('|')); if ((k === 'TOT' ? RK.includes(r) : r === k) && o[b]) { const c = key.slice(key.indexOf('|') + 1); mc[c] = (mc[c] || 0) + o[b]; } }
         const t = sumO(mc); return t ? `<div style="padding:0 4px 10px"><div class="muted" style="font-size:11px">Inscripciones de ${esc(b)} en ${esc(nm(k))} por comuna · ${ymL2(ym)} (${fInt(t)})</div>${mixList(mc, 10, t)}</div>` : ''; };
       const sub = t => `<tr class="kid"><td colspan="${CS}" style="text-align:left;font-size:11px;font-weight:700;color:var(--ink-2);padding-top:8px">${t}</td></tr>`;
+      // gráfico de una sucursal (Manuel 07-12): barras = UU; línea naranja continua = share en la región (UU ÷ mercado de la región);
+      // línea morada discontinua = share en la marca (UU ÷ inscripciones de sus marcas en la región, solo meses RVM)
+      const SCD = [];
+      const scRow = (k, c, b, VR) => { const bs = b ? [b] : [...new Set(VR.filter(v => v.con === c).map(v => v.marca))];
+        const pts = M13.map(e => { const u = VR.filter(v => v.con === c && v.ym === e.ym && (!b || v.marca === b)).reduce((t, v) => t + v.uu, 0), mR = e[k].mkt;
+          const mBs = bs.map(x => bm(k, x, e.ym)), mB = mBs.some(x => x == null) ? null : mBs.reduce((t, x) => t + x, 0);
+          return { ym: e.ym, y: e.y, m: e.m, u, sR: mR ? u / mR : null, sB: mB ? u / mB : null, mR, mB }; });
+        SCD.push({ id: 'nxsc' + SCD.length, c, b, bs, pts });
+        return `<tr class="kid"><td colspan="${CS}" style="text-align:left;white-space:normal"><div style="padding:6px 4px 10px"><div style="font-size:12px;font-weight:700">${esc(c)}${b ? ' · ' + esc(b) : ''} · UU y share</div>` +
+          `<div class="legend" style="padding:4px 0"><span><i style="background:var(--s-proy)"></i>UU facturadas</span><span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#ea580c" stroke-width="2.5"/><circle cx="13" cy="6" r="3.5" fill="#ea580c"/></svg>Share en la región</span><span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="6 4"/><rect x="9.5" y="2.5" width="7" height="7" fill="#7c3aed"/></svg>Share en la marca (${esc(bs.join(', '))}; meses RVM)</span></div>` +
+          `<div id="nxsc${SCD.length - 1}"></div></div></td></tr>`; };
       for (const k of keys) {
         body += `<tr class="${k === 'TOT' ? 'tot' : 'l2'}"><td style="text-align:left"><b>${tg('r' + S + k, 0, esc(nm(k)))}</b></td>` + M13.map(e => { const o = e[k]; return `<td class="num"><b>${fP(o.s)}</b><br>${ddCell('shr', `u|${k}|${e.ym}`, sm(fInt(o.uu)))} ${sm('/')} ${ddCell('shr', `m|${k}|${e.ym}`, sm(fInt(o.mkt)))}</td>`; }).join('') + '</tr>';
         if (dk && !dk.includes(S)) { const [t, kk, ym] = dk.split('|'); if (kk === k) { const y = +ym, rks = k === 'TOT' ? RK : [k];
           body += `<tr class="kid"><td colspan="${CS}" style="text-align:left;white-space:normal">${t === 'u' ? ventasDet(vOf(k, [y]), `${nm(k)} · ${ymL2(y)} · facturas`) : merDet(rks, y, `${nm(k)} · ${ymL2(y)} · mercado`)}</td></tr>`; } }
         if (!NX_OPEN.has('r' + S + k)) continue;
+        const VR = vOf(k, YMs);
+        // sucursales de la región (primero, Manuel 07-12): nuestras UU por mes y share sobre el mercado de la región; clic en el nombre → gráfico
+        const byS = {}; for (const v of VR) { const q = byS[v.con] || (byS[v.con] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
+        body += sub(`Sucursales de ${esc(nm(k))} · nuestras UU (share sobre el mercado de la región) · clic en una sucursal para ver su gráfico`);
+        for (const c of Object.keys(byS).sort((x, y) => sumO(byS[y]) - sumO(byS[x]) || x.localeCompare(y))) {
+          const gk = 'g' + S + k + S + S + c;
+          body += `<tr class="l2 kid"><td style="text-align:left">${tg(gk, 1, esc(c))}</td>` + M13.map(e => { const u = byS[c][e.ym] || 0, m = e[k].mkt; return `<td class="num">${u ? ddCell('shr', ['x', 'c', k, c, e.ym].join(S), `<b>${fInt(u)}</b>`) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + '</tr>';
+          if (dk && dk.startsWith(['x', 'c', k, c, ''].join(S))) body += detX(dk);
+          if (NX_OPEN.has(gk)) body += scRow(k, c, null, VR); }
         // marcas de la región: nuestras UU por mes; share en la marca (UU ÷ inscripciones de la marca en la región) en los meses RVM
-        const VR = vOf(k, YMs), byB = {}; for (const v of VR) { const q = byB[v.marca] || (byB[v.marca] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
+        const byB = {}; for (const v of VR) { const q = byB[v.marca] || (byB[v.marca] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
         const BB = Object.keys(byB).sort((a, b) => sumO(byB[b]) - sumO(byB[a]) || a.localeCompare(b));
         body += sub(`Marcas de ${esc(nm(k))} · nuestras UU / inscripciones de la marca en la región (share en la marca; inscripciones solo en meses RVM) · clic en una marca para ver sus sucursales`);
         for (const b of BB) {
@@ -8415,18 +8435,33 @@ const CORE = (() => {
           if (dk && dk.startsWith(['x', 'b', k, b, ''].join(S))) body += detX(dk);
           if (NX_OPEN.has('b' + S + k + S + b)) { const byC = {}; for (const v of VR) if (v.marca === b) { const q = byC[v.con] || (byC[v.con] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
             for (const c of Object.keys(byC).sort((x, y) => sumO(byC[y]) - sumO(byC[x]))) {
-              body += `<tr class="l2 kid"><td style="text-align:left;padding-left:46px;font-size:12px">${esc(c)}</td>` + M13.map(e => { const u = byC[c][e.ym] || 0, m = bm(k, b, e.ym); return `<td class="num">${u ? ddCell('shr', ['x', 'bc', k, b, c, e.ym].join(S), fInt(u)) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + '</tr>';
-              if (dk && dk.startsWith(['x', 'bc', k, b, c, ''].join(S))) body += detX(dk); } }
+              const gk = 'g' + S + k + S + b + S + c;
+              body += `<tr class="l2 kid"><td style="text-align:left;font-size:12px">${tg(gk, 2, esc(c))}</td>` + M13.map(e => { const u = byC[c][e.ym] || 0, m = bm(k, b, e.ym); return `<td class="num">${u ? ddCell('shr', ['x', 'bc', k, b, c, e.ym].join(S), fInt(u)) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + '</tr>';
+              if (dk && dk.startsWith(['x', 'bc', k, b, c, ''].join(S))) body += detX(dk);
+              if (NX_OPEN.has(gk)) body += scRow(k, c, b, VR); } }
         }
-        // sucursales de la región: nuestras UU por mes y peso en el mercado de la región
-        const byS = {}; for (const v of VR) { const q = byS[v.con] || (byS[v.con] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
-        body += sub(`Sucursales de ${esc(nm(k))} · nuestras UU (share sobre el mercado de la región)`);
-        for (const c of Object.keys(byS).sort((x, y) => sumO(byS[y]) - sumO(byS[x]) || x.localeCompare(y))) {
-          body += `<tr class="l2 kid"><td style="text-align:left;padding-left:30px">${esc(c)}</td>` + M13.map(e => { const u = byS[c][e.ym] || 0, m = e[k].mkt; return `<td class="num">${u ? ddCell('shr', ['x', 'c', k, c, e.ym].join(S), `<b>${fInt(u)}</b>`) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + '</tr>';
-          if (dk && dk.startsWith(['x', 'c', k, c, ''].join(S))) body += detX(dk); }
       }
       $('nxShrTbl').innerHTML = `<thead><tr><th style="text-align:left">Región · clic para ver marcas y sucursales</th>${M13.map(e => `<th>${MES3[e.m - 1]} ${String(e.y).slice(2)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>`;
       ddBind('shr', $('nxShrTbl'));
+      for (const g of SCD) { const box = $(g.id); if (!box) continue; const P = g.pts, W = Math.max(box.clientWidth || 900, 360), H = 300, mg = { t: 16, r: 60, b: 34, l: 44 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
+        const gw = iw / P.length, Xc = i => mg.l + gw * i + gw / 2, barTop = mg.t + ih * 0.42, mxU = Math.max(1, ...P.map(o => o.u)) * 1.1, yU = v => base - v / mxU * (base - barTop);
+        // cada línea con su propia escala (share en la región es chico frente al share en la marca): región en la franja media, marca arriba
+        const band = (vals, top, bot) => { const vs = vals.filter(v => v != null && isFinite(v)), hi = Math.max(0.0001, ...vs) * 1.15; return v => bot - v / hi * (bot - top); };
+        const yR = band(P.map(o => o.sR), mg.t + ih * 0.22, barTop - 12), yB = band(P.map(o => o.sB), mg.t + 4, mg.t + ih * 0.26);
+        const halo = 'paint-order="stroke" stroke="var(--surface)" stroke-width="3.5" stroke-linejoin="round"';
+        let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="UU y share de ${esc(g.c)}">`;
+        for (const t of niceTicks(mxU / 1.1, 3)) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${yU(t)}" y2="${yU(t)}" stroke="var(--line)" ${t ? 'stroke-dasharray="2 4"' : ''}/><text x="${mg.l - 6}" y="${yU(t) + 4}" text-anchor="end" font-size="11" fill="var(--ink-3)">${fInt(t)}</text>`;
+        s += `<text x="${mg.l - 6}" y="${barTop - 4}" text-anchor="end" font-size="10" fill="var(--ink-3)">UU</text>`;
+        P.forEach((o, i) => { const bw = Math.min(30, gw * 0.55), top = yU(o.u); if (o.u > 0) s += `<rect x="${Xc(i) - bw / 2}" y="${top}" width="${bw}" height="${base - top}" fill="var(--s-proy)" rx="2"/><text x="${Xc(i)}" y="${base - top >= 18 ? top + 13 : top - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${base - top >= 18 ? '#fff' : 'var(--ink)'}">${fInt(o.u)}</text>`;
+          s += `<text x="${Xc(i)}" y="${base + 14}" text-anchor="middle" font-size="11" fill="var(--ink)">${MES3[o.m - 1]}</text>`; if (i === 0 || o.m === 1) s += `<text x="${Xc(i)}" y="${base + 27}" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">${o.y}</text>`; });
+        const line = (get, yf, col, dash, sq) => { const Q = P.map((o, i) => [Xc(i), get(o), i]).filter(q => q[1] != null && isFinite(q[1]));
+          if (Q.length > 1) s += `<path d="${smoothPath(Q.map(q => [q[0], yf(q[1])]))}" fill="none" stroke="${col}" stroke-width="2.5" ${dash ? 'stroke-dasharray="6 4"' : ''}/>`;
+          for (const q of Q) { const y = yf(q[1]); s += sq ? `<rect x="${q[0] - 3.5}" y="${y - 3.5}" width="7" height="7" fill="${col}"/>` : `<circle cx="${q[0]}" cy="${y}" r="3.5" fill="${col}"/>`;
+            s += `<text x="${q[0]}" y="${y - 7}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${col}" ${halo}>${nf1.format(q[1] * 100)}%</text>`; } };
+        line(o => o.sR, yR, '#ea580c', false, false); line(o => o.sB, yB, '#7c3aed', true, true);
+        P.forEach((o, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
+        box.innerHTML = s + '</svg>';
+        box.querySelectorAll('.hit').forEach(el => { const o = P[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${esc(g.c)} · ${MESES[o.m - 1]} ${o.y}</div><div class="r"><span>UU facturadas</span><b class="num">${fInt(o.u)}</b></div><div class="r"><span>Share en la región</span><b class="num">${fP(o.sR)} ${sm(fInt(o.u) + ' / ' + fInt(o.mR))}</b></div><div class="r"><span>Share en la marca</span><b class="num">${o.sB == null ? 'sin RVM' : fP(o.sB) + ' ' + sm(fInt(o.u) + ' / ' + fInt(o.mB))}</b></div>`); el.onmouseleave = tipOff; }); }
       { const f0 = $('nxShrTbl').onclick; $('nxShrTbl').onclick = e => { const o = e.target.closest('[data-nxo]'); if (o) { e.stopPropagation(); const key = o.dataset.nxo; NX_OPEN.has(key) ? NX_OPEN.delete(key) : NX_OPEN.add(key); renderNue(); return; } f0(e); }; }
     }
     if (NX_SUB === 'mer') {
