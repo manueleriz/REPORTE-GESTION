@@ -374,6 +374,8 @@ table.mtab .muted{color:var(--ink-3)}
 function fParts(f) { return f ? String(f).split('|').filter(Boolean) : []; }
 function fIn(f, x) { return f === x || (typeof f === 'string' && f.indexOf('|') >= 0 && f.split('|').indexOf(x) >= 0); }
 const PER_M3 = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function perIn(f, y, m, d, D) { const P = f && f.per && f.per.length > 1 ? f.per : null; if (!P) return y === f.y && m === f.m && (D == null || d <= D);
+  return P.some(q => q[0] === y && q[1] === m) && (D == null || !(y === f.y && m === f.m) || d <= D); }
 function perList(f) { return f && f.per && f.per.length > 1 ? f.per : null; }
 function fPerTxt(f) { const P = perList(f); if (!P) return ''; const M = PER_M3, ys = [...new Set(P.map(p => p[0]))];
   return ys.length === 1 ? P.map(p => M[p[1] - 1]).join(' + ') + ' ' + ys[0] : P.map(p => M[p[1] - 1] + ' ' + String(p[0]).slice(2)).join(' + '); }
@@ -4831,7 +4833,8 @@ const CORE = (() => {
     if (!V.length) return { hasData: false };
     const ok = new Set(model.sucursales.filter(passF(f)).map(s => s.id));
     const D = Math.min(f.d, dim(f.y, f.m));
-    const mk = (y, m) => y * 100 + m, cur = mk(f.y, f.m), pm = f.m === 1 ? mk(f.y - 1, 12) : mk(f.y, f.m - 1), py = mk(f.y - 1, f.m);
+    const mk = (y, m) => y * 100 + m, PL_ = perList(f) || [[f.y, f.m]], cur = mk(f.y, f.m), pm = mk(...perShift(f.y, f.m, PL_.length)), py = mk(f.y - 1, f.m);
+    const SETS = { cur: new Set(PL_.map(q => mk(q[0], q[1]))), pm: new Set(PL_.map(q => mk(...perShift(q[0], q[1], PL_.length)))), py: new Set(PL_.map(q => mk(q[0] - 1, q[1]))) };
     const lastV = V.reduce((m, r) => Math.max(m, mk(r.y, r.m) * 100 + r.d), 0);
     const curPartial = Math.floor(lastV / 100) === cur || (model.maxDate && mk(model.maxDate.y, model.maxDate.m) === cur);
     // corte: mes en curso al día D; comparativos al mismo día
@@ -4844,7 +4847,7 @@ const CORE = (() => {
       if (!ok.has(r.s)) continue;
       const k = mk(r.y, r.m);
       if (k <= cur) addRow(node(EV, k), r);
-      const w = k === cur ? 'cur' : k === pm ? 'pm' : k === py ? 'py' : null;
+      const w = SETS.cur.has(k) ? 'cur' : SETS.pm.has(k) ? 'pm' : SETS.py.has(k) ? 'py' : null;
       if (!w) continue;
       if (r.d > cut(k)) continue;              // comparación al mismo día (fin de mes = último día del otro mes)
       addRow(node(T, w), r); addRow(node(node(agg, r.s), w), r);
@@ -4859,17 +4862,17 @@ const CORE = (() => {
         o.ap += p.a; if (p.tn) { o.apT = (o.apT || 0) + p.t; o.apTn = (o.apTn || 0) + p.tn; } if (p.a > 0) { o.apN++;  if (p.i) o.apI++; else o.apNo++; } else if (p.i) o.niI++; else o.niN++; } delete o.P;
       o.apProm = o.tas ? o.ap / o.tas : null; o.apTP = o.apTn ? o.apT / o.apTn : null; o.pAp = o.tas ? o.apN / o.tas : null; o.rNiI = o.tas - o.apN ? o.niI / (o.tas - o.apN) : null; o.rApI = o.apN ? o.apI / o.apN : null;
       o.ven = venN; o.rTI = o.tas ? o.insp / o.tas : null; o.rIV = o.insp ? o.vpp / o.insp : null; o.rTV = o.tas ? o.vpp / o.tas : null; o.rVV = o.ven ? o.vpp / o.ven : null; return o; };
-    const keys = { cur, pm, py };
-    const OPSv = oppsFor(model, f.y, f.m) || [], abN = sid => OPSv.reduce((t, o) => t + ((!sid ? ok.has(o.s) : o.s === sid) ? 1 : 0), 0);   // mes en curso: + abiertas (= Venta TTL del Resumen)
-    for (const w of ['cur', 'pm', 'py']) T[w] = fin(T[w], ven(null, keys[w], cut(keys[w])) + (w === 'cur' ? abN(null) : 0));
+    const keys = { cur, pm, py }, venW = (s, w) => [...SETS[w]].reduce((t, k) => t + ven(s, k, cut(k)), 0);
+    const OPSv = [...SETS.cur].flatMap(k => oppsFor(model, Math.floor(k / 100), k % 100) || []), abN = sid => OPSv.reduce((t, o) => t + ((!sid ? ok.has(o.s) : o.s === sid) ? 1 : 0), 0);   // mes en curso: + abiertas (= Venta TTL del Resumen)
+    for (const w of ['cur', 'pm', 'py']) T[w] = fin(T[w], venW(null, w) + (w === 'cur' ? abN(null) : 0));
     const sm = Object.fromEntries(model.sucursales.map(s => [s.id, s]));
     const sucIds = new Set([...Object.keys(agg), ...model.sucursales.filter(passF(f)).filter(s => s.jefe !== 'CERRADO').map(s => s.id)]);
     const sucs = [...sucIds].map(id => { const a = agg[id] || {}; const o = { id, ciudad: (sm[id] || {}).ciudad, jefe: (sm[id] || {}).jefe };
-      for (const w of ['cur', 'pm', 'py']) o[w] = fin(a[w], ven(id, keys[w], cut(keys[w])) + (w === 'cur' ? abN(id) : 0)); return o; }).filter(o => o.cur.tas || o.pm.tas || o.cur.ven);
+      for (const w of ['cur', 'pm', 'py']) o[w] = fin(a[w], venW(id, w) + (w === 'cur' ? abN(id) : 0)); return o; }).filter(o => o.cur.tas || o.pm.tas || o.cur.ven);
     const por = Object.values(POR).map(o => ({ por: o.por, s: o.s, id: o.por + '|' + o.s, cur: fin(o.cur, 0), pm: fin(o.pm, 0) })).filter(o => o.cur.tas || o.pm.tas);
     const evo = Object.keys(EV).map(Number).sort((a, b) => a - b).slice(-13).map(k => { const y = Math.floor(k / 100), m = k % 100; return { y, m, ...fin(EV[k], ven(null, k, 31) + (k === cur ? abN(null) : 0)) }; });
     const has = k => V.some(r => mk(r.y, r.m) === k);
-    return { hasData: true, D, has: { cur: has(cur), pm: has(pm), py: has(py) }, P: { cur: { y: f.y, m: f.m }, pm: { y: Math.floor(pm / 100), m: pm % 100 }, py: { y: f.y - 1, m: f.m } },
+    return { hasData: true, D, has: { cur: [...SETS.cur].some(has), pm: [...SETS.pm].some(has), py: [...SETS.py].some(has) }, P: { cur: { y: f.y, m: f.m }, pm: { y: Math.floor(pm / 100), m: pm % 100 }, py: { y: f.y - 1, m: f.m } },
       last: { y: Math.floor(lastV / 10000), m: Math.floor(lastV / 100) % 100, d: lastV % 100 }, T, sucs, por, evo, curPartial };
   }
 
@@ -5206,7 +5209,8 @@ const CORE = (() => {
     if (!V.length) return { hasData: false };
     const okR = nRegOk(f), RN = Object.fromEntries(NREG_ALL);
     const D = Math.min(f.d, dim(f.y, f.m));
-    const mk = (y, m) => y * 100 + m, cur = mk(f.y, f.m), pm = f.m === 1 ? mk(f.y - 1, 12) : mk(f.y, f.m - 1), py = mk(f.y - 1, f.m);
+    const mk = (y, m) => y * 100 + m, PL_ = perList(f) || [[f.y, f.m]], cur = mk(f.y, f.m), pm = mk(...perShift(f.y, f.m, PL_.length)), py = mk(f.y - 1, f.m);
+    const SETS = { cur: new Set(PL_.map(q => mk(q[0], q[1]))), pm: new Set(PL_.map(q => mk(...perShift(q[0], q[1], PL_.length)))), py: new Set(PL_.map(q => mk(q[0] - 1, q[1]))) };
     const lastV = V.reduce((m, r) => Math.max(m, mk(r.y, r.m) * 100 + r.d), 0);
     const cut = k => k === cur ? D : k === pm || k === py ? eqDay(D, f.y, f.m, Math.floor(k / 100), k % 100) : 31;
     const blank = () => ({ reg: 0, tas: 0, insp: 0, vpp: 0, canc: 0, ven: 0, ap: 0, apN: 0, niI: 0, apI: 0, niN: 0, apNo: 0, P: new Map() });
@@ -5224,7 +5228,7 @@ const CORE = (() => {
       meta[r.s] = { con: r.con, reg: r.reg };
       const k = mk(r.y, r.m);
       if (k <= cur) addRow(node(EV, k), r);
-      const w = k === cur ? 'cur' : k === pm ? 'pm' : k === py ? 'py' : null;
+      const w = SETS.cur.has(k) ? 'cur' : SETS.pm.has(k) ? 'pm' : SETS.py.has(k) ? 'py' : null;
       if (!w || r.d > cut(k)) continue;
       addRow(node(T, w), r); addRow(node(node(agg, r.s), w), r); addRow(node(node(aggB, marcaOf(r.s, r.con)), w), r); addRow(node(node(aggC, RN[r.reg] || 'Sin ciudad'), w), r); addRow(node(node(aggCM, (RN[r.reg] || 'Sin ciudad') + '|' + marcaOf(r.s, r.con)), w), r);
       if (w !== 'py') addRow(node(POR[r.por + '|' + r.s] || (POR[r.por + '|' + r.s] = { por: r.por, s: r.s }), w), r);
@@ -5238,10 +5242,10 @@ const CORE = (() => {
         o.ap += p.a; if (p.tn) { o.apT = (o.apT || 0) + p.t; o.apTn = (o.apTn || 0) + p.tn; } if (p.a > 0) { o.apN++;  if (p.i) o.apI++; else o.apNo++; } else if (p.i) o.niI++; else o.niN++; } delete o.P;
       o.apProm = o.tas ? o.ap / o.tas : null; o.apTP = o.apTn ? o.apT / o.apTn : null; o.pAp = o.tas ? o.apN / o.tas : null; o.rNiI = o.tas - o.apN ? o.niI / (o.tas - o.apN) : null; o.rApI = o.apN ? o.apI / o.apN : null;
       o.ven = venN; o.rTI = o.tas ? o.insp / o.tas : null; o.rIV = o.insp ? o.vpp / o.insp : null; o.rTV = o.tas ? o.vpp / o.tas : null; o.rVV = o.ven ? o.vpp / o.ven : null; return o; };
-    const keys = { cur, pm, py };
-    for (const w of ['cur', 'pm', 'py']) T[w] = fin(T[w], ven(null, keys[w], cut(keys[w])));
+    const keys = { cur, pm, py }, venW = (s, w) => [...SETS[w]].reduce((t, k) => t + ven(s, k, cut(k)), 0);
+    for (const w of ['cur', 'pm', 'py']) T[w] = fin(T[w], venW(null, w));
     const sucs = Object.keys(meta).map(id => { const a = agg[id] || {}; const o = { id, ciudad: RN[meta[id].reg], jefe: meta[id].con || 'sin cruce con ventas' };
-      for (const w of ['cur', 'pm', 'py']) o[w] = fin(a[w], ven(id, keys[w], cut(keys[w]))); o.marca = marcaOf(id, meta[id].con); return o; }).filter(o => o.cur.tas || o.pm.tas || o.cur.ven);
+      for (const w of ['cur', 'pm', 'py']) o[w] = fin(a[w], venW(id, w)); o.marca = marcaOf(id, meta[id].con); return o; }).filter(o => o.cur.tas || o.pm.tas || o.cur.ven);
     // por marca: tasaciones de sus concesionarios; venta = suma de la venta de esos concesionarios
     const marcas = [...new Set(sucs.map(o => o.marca))].map(b => { const ss = sucs.filter(o => o.marca === b), a = aggB[b] || {}, o = { id: b, marca: b, n: ss.length };
       for (const w of ['cur', 'pm', 'py']) o[w] = fin(a[w], ss.reduce((t, x) => t + (x[w].ven || 0), 0)); return o; });
@@ -5254,7 +5258,7 @@ const CORE = (() => {
     const por = Object.values(POR).map(o => ({ por: o.por, s: o.s, id: o.por + '|' + o.s, cur: fin(o.cur, 0), pm: fin(o.pm, 0) })).filter(o => o.cur.tas || o.pm.tas);
     const evo = Object.keys(EV).map(Number).sort((a, b) => a - b).slice(-13).map(k => { const y = Math.floor(k / 100), m = k % 100; return { y, m, ...fin(EV[k], ven(null, k, 31)) }; });
     const has = k => V.some(r => mk(r.y, r.m) === k && okR.has(r.reg) && fOk(r));
-    return { hasData: true, D, has: { cur: has(cur), pm: has(pm), py: has(py) }, P: { cur: { y: f.y, m: f.m }, pm: { y: Math.floor(pm / 100), m: pm % 100 }, py: { y: f.y - 1, m: f.m } },
+    return { hasData: true, D, has: { cur: [...SETS.cur].some(has), pm: [...SETS.pm].some(has), py: [...SETS.py].some(has) }, P: { cur: { y: f.y, m: f.m }, pm: { y: Math.floor(pm / 100), m: pm % 100 }, py: { y: f.y - 1, m: f.m } },
       last: { y: Math.floor(lastV / 10000), m: Math.floor(lastV / 100) % 100, d: lastV % 100 }, T, sucs, marcas, ciudades, ciuMarcas, por, evo, curPartial: Math.floor(lastV / 100) === cur };
   }
 
@@ -6403,7 +6407,7 @@ const CORE = (() => {
 
   // ---------- Render ----------
   // Barra global de filtros (propuesta 1, Manuel 19-10): período + filtros activos con ✕, Limpiar, y filtro cruzado (botón "filtrar" junto a una sucursal o ciudad en los cuadros)
-  const MULTI_OK = { res: 'Suman los meses: tarjetas de Venta TTL y meta, Detalle por Zona · Ciudad · Sucursal y su detalle por vendedor. El resto de los cuadros de esta página muestra sólo ', emb: 1, rent: 1, mgn: 1, dif: 1, fi: 1, prd: 1, per: 1, comp: 1, mix: 1 };
+  const MULTI_OK = { vpp: 1, nvpp: 1, res: 'Suman los meses: tarjetas de Venta TTL y meta, Detalle por Zona · Ciudad · Sucursal y su detalle por vendedor. El resto de los cuadros de esta página muestra sólo ', emb: 1, rent: 1, mgn: 1, dif: 1, fi: 1, prd: 1, per: 1, comp: 1, mix: 1 };
   function multiNote() { if (!STATE || !STATE.per) return ''; const ok = MULTI_OK[TAB], mm = MESES[STATE.m - 1] + ' ' + STATE.y;
     if (ok === 1) return (XMODE[TAB] && XMODE[TAB] !== 'mes') ? `Esta página suma los meses elegidos sólo con la vista «Mes»; con ${XMODE[TAB] === 'ytd' ? 'Año' : '3 meses'} usa el período hasta ${mm}.` : '';
     return ok ? ok + mm + '.' : `Esta página todavía no suma varios meses: muestra sólo ${mm} (último mes elegido).`; }
@@ -12663,7 +12667,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
   const mLbl = p => `${MES3[p.m - 1]} ${p.y}`;
   function alertsVppX(G) {
     if (!G.hasData || !G.T.cur.tas) return [{ t: 'VPP', tone: 'info', per: G.hasData ? `Sin tasaciones en ${MESES[STATE.m - 1]} ${STATE.y}` : 'No se encontraron archivos vpp_*.xlsx / bgvppoportunidad_*.xlsx', rows: [], none: 'Sin datos' }];
-    const T = G.T.cur, per = `${MESES[STATE.m - 1]} ${STATE.y} al día ${G.D}`, L = G.sucs.filter(o => o.cur.tas >= 10);
+    const T = G.T.cur, per = STATE.per ? `${fPerTxt(STATE)} (al día ${G.D})` : `${MESES[STATE.m - 1]} ${STATE.y} al día ${G.D}`, L = G.sucs.filter(o => o.cur.tas >= 10);
     return [
       { t: 'Menor paso tasación → inspección', per: `${per} · inspecciones ÷ tasaciones`, tot: `Total: <b class="num">${fPct(T.rTI) || '—'}</b> · ${fInt(T.insp)} de ${fInt(T.tas)}`,
         rows: topBy(L, o => o.cur.rTI, false).map(({ x, v }) => ({ n: x.id, title: sucTitle(x.id), c: `${fInt(x.cur.insp)} de ${fInt(x.cur.tas)}`, p: fPct(v), cls: v < T.rTI ? 'neg' : 'pos' })) },
@@ -12681,7 +12685,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       $(P + 'EmptyMsg').innerHTML = !G.hasData ? (NV ? 'No se encontraron tasaciones de concesionarios de nuevos en los archivos <b>bgvppoportunidad_*.xlsx</b> (03 VPP).' : 'No se encontraron archivos <b>vpp_*.xlsx</b> (histórico) ni <b>bgvppoportunidad_*.xlsx</b> (mes en curso) en la carpeta.')
         : `No hay tasaciones para ${MESES[STATE.m - 1]} ${STATE.y}. Carga el archivo <b>bgvppoportunidad_*.xlsx</b> del mes en curso (última tasación cargada: ${G.last.d}-${G.last.m}-${G.last.y}).`; return; }
     const T = G.T, c = T.cur, a = T.pm, y = T.py;
-    $('xPer').textContent = `${NV ? 'VPP nuevos' : 'VPP'} · ${MESES[STATE.m - 1]} ${STATE.y}, días 1 al ${G.D} · comparativos ${mLbl(G.P.pm)} y ${mLbl(G.P.py)} al mismo día${G.has.py ? '' : ' (sin datos del año anterior)'}`;
+    $('xPer').textContent = STATE.per ? `${NV ? 'VPP nuevos' : 'VPP'} · ${fPerTxt(STATE)} (suma; ${MESES[STATE.m - 1]} al día ${G.D}) · comparativos: período anterior de ${STATE.per.length} meses y mismos meses del año anterior` : `${NV ? 'VPP nuevos' : 'VPP'} · ${MESES[STATE.m - 1]} ${STATE.y}, días 1 al ${G.D} · comparativos ${mLbl(G.P.pm)} y ${mLbl(G.P.py)} al mismo día${G.has.py ? '' : ' (sin datos del año anterior)'}`;
     const vs = (x, b, l) => b ? `${l} <span style="color:${x >= b ? 'var(--good)' : 'var(--bad)'}">${fSignedPct(varP(x, b))}</span>` : '';
     const vpp = (x, b, l) => b != null && x != null ? `${l} <span style="color:${x >= b ? 'var(--good)' : 'var(--bad)'}">${ppF(x - b)}</span>` : '';
     $('xKpis').innerHTML =
@@ -12704,7 +12708,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     const vDD = (flt, lbl, cc, cs) => { const k = cc.k;
       if (k === 'ven') { const sucs = [...new Set(G.sucs.filter(o => flt({ s: o.id, por: null })).map(o => o.id))], q = ddSales({ sucs, rut: null, y: STATE.y, m: STATE.m, dmax: G.D, cur: true }); q.t = `${esc(lbl)} · Ventas ${MESES[STATE.m - 1]} al día ${G.D}: ${fInt(q.L.reduce((t, r) => t + r.g, 0))} facturadas netas${q.OP.length ? ` + ${fInt(q.OP.length)} abiertas` : ''}`; return q; }
       const ids = new Set(G.sucs.map(o => o.id)), U = new Map();
-      for (const r of vppRows(P)) { if (!ids.has(r.s) || r.y !== STATE.y || r.m !== STATE.m || r.d > G.D || !flt(r)) continue; const kk = r.pat + '|' + r.ts, u = U.get(kk) || U.set(kk, { ...r, insp: false, vpp: false, canc: false, ap: 0, tr: 0, trn: 0 }).get(kk); if (r.trn) { u.tr = r.tr; u.trn = r.trn; } if (r.insp) u.insp = true; if (r.vpp) u.vpp = true; if (r.canc) u.canc = true; u.ap += r.ap || 0; }
+      for (const r of vppRows(P)) { if (!ids.has(r.s) || !perIn(STATE, r.y, r.m, r.d, G.D) || !flt(r)) continue; const kk = r.pat + '|' + r.ts, u = U.get(kk) || U.set(kk, { ...r, insp: false, vpp: false, canc: false, ap: 0, tr: 0, trn: 0 }).get(kk); if (r.trn) { u.tr = r.tr; u.trn = r.trn; } if (r.insp) u.insp = true; if (r.vpp) u.vpp = true; if (r.canc) u.canc = true; u.ap += r.ap || 0; }
       const ok = { tas: () => true, insp: u => u.insp, vpp: u => u.vpp, canc: u => u.canc, niI: u => !u.ap && u.insp, apI: u => u.ap > 0 && u.insp, niN: u => !u.ap && !u.insp, apNo: u => u.ap > 0 && !u.insp }[k];
       const L = [...U.values()].filter(ok).sort((a, b) => String(a.s).localeCompare(String(b.s)) || b.ts - a.ts), vmo = r => ((r.mo || '').startsWith((r.ma || '') + ' ') ? r.mo.slice(r.ma.length + 1) : r.mo);
       return { html: `<tr class="sub tfuu"><td colspan="${cs}" style="padding:4px 8px 12px 20px;background:var(--surface-2)"><div style="font-size:11.5px;font-weight:700;padding:2px 0 4px;contain:inline-size;white-space:normal">${esc(lbl)} · ${vLbl[k]} · ${MESES[STATE.m - 1]} al día ${G.D}: ${fInt(L.length)}</div><div style="overflow:auto;max-height:520px;contain:inline-size"><table class="gdT"><thead><tr>${['Fecha', P === 'vpp' ? 'Sucursal' : 'Concesionario', 'Patente', 'Vehículo', 'Precio', 'Apel.', 'T. resp. apel. (min)', 'Insp.', 'VPP', 'Etapa oportunidad de compra', 'Tasador'].map((t, i) => `<th${i >= 4 && i <= 6 ? ' class="r"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>` +
@@ -12890,7 +12894,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     const pN = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const y = STATE.y, m = STATE.m, k0 = VLG_PER === 'mes' ? y * 100 + m : VLG_PER === '3m' ? (m > 2 ? y * 100 + m - 2 : (y - 1) * 100 + m + 10) : 0, k1 = y * 100 + m;
     const idsU = new Set(G.sucs.map(o => o.id)), GN = CORE.vppNuevos(MODEL, STATE), idsN = new Set(((GN && GN.sucs) || []).map(o => o.id));
-    const pick = (L, ori, ids) => L.filter(r => r.vpp && !r.canc && ids.has(r.s) && r.y * 100 + r.m >= k0 && r.y * 100 + r.m <= k1).map(r => ({ ...r, ori }));
+    const pick = (L, ori, ids) => L.filter(r => r.vpp && !r.canc && ids.has(r.s) && (VLG_PER === 'mes' && STATE.per ? perIn(STATE, r.y, r.m) : r.y * 100 + r.m >= k0 && r.y * 100 + r.m <= k1)).map(r => ({ ...r, ori }));
     let V = [...(VLG_ORI !== 'nue' ? pick(MODEL.vpp || [], 'Usados', idsU) : []), ...(VLG_ORI !== 'usa' ? pick((MODEL.nuevos && MODEL.nuevos.vpp) || [], 'Nuevos', idsN) : [])];
     { const M = new Map(); for (const r of V) { const p = pN(r.pat), c = M.get(p); if (!c || r.ts > c.ts) M.set(p, r); } V = [...M.values()]; }   // una fila por patente (la más reciente)
     const IA = new Map(); for (const r of MODEL.invAll || []) { const p = pN(r.pat); if (p) IA.set(p, r); }
@@ -12948,7 +12952,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
   function renderVppSub(G, P = 'vpp') {
     let VSB_CELL = VSB_CELLS[P]; const NVSB_OPEN = NVSB_OPEN_BY[P] || new Set(), NVG = P !== 'vpp';
     const y = STATE.y, m = STATE.m, D = G.D, ids = new Set(G.sucs.map(o => o.id)), venBy = Object.fromEntries(G.sucs.map(o => [o.id, o.cur.ven || 0]));
-    const R = vppRows(P).filter(r => ids.has(r.s) && r.y === y && r.m === m && r.d <= D);
+    const R = vppRows(P).filter(r => ids.has(r.s) && perIn(STATE, r.y, r.m, r.d, D));
     const conCat = R.some(r => r.cat);
     const isSub = r => VSB_RE.test(r.cat || ''), etOf = r => r.canc ? 'Cancelado' : (r.et || 'Sin oportunidad de compra');
     // qué UU hay detrás de cada número
