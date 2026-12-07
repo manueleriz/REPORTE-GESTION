@@ -12788,30 +12788,30 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
   function renderVppConvEvo(G, P) {
     const box = $(P + 'CvChart'); if (!box) return;
     const y = STATE.y, E = (G.evo || []).filter(o => o.y === y), cm = STATE.m;
-    const M = Array.from({ length: 12 }, (_, i) => { const o = E.find(x => x.m === i + 1); return o ? { m: i + 1, tas: o.tas, insp: o.insp, vpp: o.vpp, cur: i + 1 === cm } : { m: i + 1, tas: 0, insp: 0, vpp: 0, none: true }; });
+    const M = Array.from({ length: 12 }, (_, i) => { const o = E.find(x => x.m === i + 1); return o ? { m: i + 1, tas: o.tas, insp: o.insp, vpp: o.vpp, ven: o.ven || 0, cur: i + 1 === cm } : { m: i + 1, tas: 0, insp: 0, vpp: 0, ven: 0, none: true }; });
     const gk = VCV_G[P] || 'm', sz = { m: 1, q: 3, s: 6 }[gk];
     const seg = $(P + 'CvSeg'); if (seg) { [...seg.children].forEach(b => b.classList.toggle('on', b.dataset.g === gk)); seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; VCV_G[P] = b.dataset.g; renderTab(); }; }
-    const B = sz === 1 ? M : Array.from({ length: 12 / sz }, (_, j) => { const L = M.slice(j * sz, j * sz + sz); return { m: j * sz + 1, gi: j, tas: L.reduce((t, o) => t + o.tas, 0), insp: L.reduce((t, o) => t + o.insp, 0), vpp: L.reduce((t, o) => t + o.vpp, 0), cur: L.some(o => o.cur), none: L.every(o => o.none) }; });
+    const B = sz === 1 ? M : Array.from({ length: 12 / sz }, (_, j) => { const L = M.slice(j * sz, j * sz + sz); return { m: j * sz + 1, gi: j, tas: L.reduce((t, o) => t + o.tas, 0), insp: L.reduce((t, o) => t + o.insp, 0), vpp: L.reduce((t, o) => t + o.vpp, 0), ven: L.reduce((t, o) => t + o.ven, 0), cur: L.some(o => o.cur), none: L.every(o => o.none) }; });
     const lbB = o => sz === 1 ? MES3[o.m - 1] : (sz === 3 ? 'T' : 'S') + (o.gi + 1), nmB = o => sz === 1 ? MESES[o.m - 1] : sz === 3 ? `${o.gi + 1}° trimestre` : `${o.gi + 1}° semestre`;
-    const Y = M.reduce((a, o) => { a.tas += o.tas; a.insp += o.insp; a.vpp += o.vpp; return a; }, { tas: 0, insp: 0, vpp: 0, ytd: true });
-    const G2 = [...B, Y].map(o => ({ ...o, l: o.ytd ? 'YTD' : lbB(o) + (o.cur ? '*' : ''), a: o.tas ? o.insp / o.tas : null, b: o.insp ? o.vpp / o.insp : null }));
-    const cA = 'var(--s-meta)', cB = '#e0a100', S2 = [{ k: 'a', c: cA, t: '% tasación → inspección', dash: '' }, { k: 'b', c: cB, t: '% inspección → toma (VPP)', dash: '5 4' }];
+    const Y = M.reduce((a, o) => { a.tas += o.tas; a.insp += o.insp; a.vpp += o.vpp; a.ven += o.ven; return a; }, { tas: 0, insp: 0, vpp: 0, ven: 0, ytd: true });
+    const G2 = [...B, Y].map(o => ({ ...o, l: o.ytd ? 'YTD' : lbB(o) + (o.cur ? '*' : ''), a: o.tas ? o.insp / o.tas : null, b: o.insp ? o.vpp / o.insp : null, c: o.ven ? o.vpp / o.ven : null }));
+    const cA = 'var(--s-meta)', cB = '#e0a100', S2 = [{ k: 'a', c: cA, t: '% tasación → inspección', dash: '' }, { k: 'b', c: cB, t: '% inspección → toma (VPP)', dash: '5 4' }, { k: 'c', c: '#159a8a', t: 'Tasa de toma (VPP ÷ venta)', dash: '1 3' }];
     $(P + 'CvTitle').textContent = `Conversión tasación → inspección → toma · ${y}`;
     $(P + 'CvLeg').innerHTML = S2.map(s => `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${s.c}" stroke-width="2.5" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/><circle cx="11" cy="6" r="3.5" fill="${s.c}"/></svg>${s.t}</span>`).join('');
     const W = Math.max(box.clientWidth || 800, 320), H = 280, mg = { t: 26, r: 20, b: 44, l: 44 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
-    const mx = Math.min(1, Math.max(0.1, ...G2.flatMap(o => [o.a || 0, o.b || 0])) * 1.15), yv = v => base - v / mx * ih, gw = iw / G2.length, X = i => mg.l + gw * i + gw / 2;
+    const mx = Math.min(1, Math.max(0.1, ...G2.flatMap(o => [o.a || 0, o.b || 0, o.c || 0])) * 1.15), yv = v => base - v / mx * ih, gw = iw / G2.length, X = i => mg.l + gw * i + gw / 2;
     let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
     for (const t of niceTicks(mx * 100 / 1.15)) { const v = t / 100; if (v > mx) continue; s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)" ${t ? 'stroke-dasharray="2 4"' : ''}/><text x="${mg.l - 6}" y="${yv(v) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink-3)">${nf0.format(t)} %</text>`; }
     s += `<line x1="${mg.l + gw * B.length}" x2="${mg.l + gw * B.length}" y1="${mg.t}" y2="${base}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
     G2.forEach((o, i) => { s += `<text x="${X(i)}" y="${base + 15}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="${o.ytd ? 700 : 400}">${o.l}</text><text x="${X(i)}" y="${base + 29}" text-anchor="middle" font-size="10" fill="var(--ink-3)">${o.tas ? fInt(o.tas) + ' tas.' : 's/d'}</text>`; });
     for (const sr of S2) { const pts = G2.slice(0, B.length).map((o, i) => o[sr.k] == null ? null : [X(i), yv(o[sr.k])]).filter(Boolean);
       if (pts.length > 1) s += `<path d="${smoothPath(pts)}" fill="none" stroke="${sr.c}" stroke-width="2.4" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ''}/>`; }
-    G2.forEach((o, i) => { const va = o.a, vb = o.b, up = va != null && vb != null ? (va >= vb ? 'a' : 'b') : null;
-      for (const sr of S2) { const v = o[sr.k]; if (v == null) continue; const ty = up === sr.k || up == null ? yv(v) - 8 : yv(v) + 16;
+    G2.forEach((o, i) => { const ord = S2.map(sr => sr.k).filter(k => o[k] != null).sort((p, q) => o[q] - o[p]);
+      for (const sr of S2) { const v = o[sr.k]; if (v == null) continue; const ty = ord[0] === sr.k ? yv(v) - 8 : yv(v) + 16;
         s += `<circle cx="${X(i)}" cy="${yv(v)}" r="${o.ytd ? 5 : 3.5}" fill="${sr.c}"/><text x="${X(i)}" y="${ty}" text-anchor="middle" font-size="10" font-weight="700" fill="${sr.c}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${nf0.format(v * 100)}%</text>`; } });
     G2.forEach((o, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
     box.innerHTML = s + '</svg>';
-    box.querySelectorAll('.hit').forEach(el => { const o = G2[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${o.ytd ? 'YTD ' + y : nmB(o) + ' ' + y}</div><div class="r"><span>Tasaciones</span><b class="num">${fInt(o.tas)}</b></div><div class="r"><span>Inspecciones</span><b class="num">${fInt(o.insp)} · ${fPct(o.a) || '—'}</b></div><div class="r"><span>VPP (tomas)</span><b class="num">${fInt(o.vpp)} · ${fPct(o.b) || '—'}</b></div>`); el.onmouseleave = () => tipOff(); });
+    box.querySelectorAll('.hit').forEach(el => { const o = G2[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${o.ytd ? 'YTD ' + y : nmB(o) + ' ' + y}</div><div class="r"><span>Tasaciones</span><b class="num">${fInt(o.tas)}</b></div><div class="r"><span>Inspecciones</span><b class="num">${fInt(o.insp)} · ${fPct(o.a) || '—'}</b></div><div class="r"><span>VPP (tomas)</span><b class="num">${fInt(o.vpp)} · ${fPct(o.b) || '—'}</b></div><div class="r"><span>Ventas UU · tasa de toma</span><b class="num">${fInt(o.ven)} · ${fPct(o.c) || '—'}</b></div>`); el.onmouseleave = () => tipOff(); });
     const td = (v, b) => `<td${b ? ' style="font-weight:700"' : ''}>${v}</td>`, n0 = o => o.none ? '—' : fInt;
     $(P + 'CvTbl').innerHTML = `<thead><tr><th style="text-align:left">${y}</th>${G2.map(o => `<th>${o.l}</th>`).join('')}</tr></thead><tbody>` +
       `<tr><td style="text-align:left">Tasaciones</td>${G2.map(o => td(o.none ? '—' : fInt(o.tas), o.ytd)).join('')}</tr>` +
@@ -12819,8 +12819,10 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       `<tr><td style="text-align:left">VPP (tomas)</td>${G2.map(o => td(o.none ? '—' : fInt(o.vpp), o.ytd)).join('')}</tr>` +
       `<tr><td style="text-align:left"><b>% tasación → inspección</b></td>${G2.map(o => td(fPct(o.a) || '—', true)).join('')}</tr>` +
       `<tr><td style="text-align:left"><b>% inspección → toma</b></td>${G2.map(o => td(fPct(o.b) || '—', true)).join('')}</tr>` +
+      `<tr><td style="text-align:left">Ventas UU</td>${G2.map(o => td(o.none ? '—' : fInt(o.ven), o.ytd)).join('')}</tr>` +
+      `<tr><td style="text-align:left"><b>Tasa de toma (VPP ÷ venta)</b></td>${G2.map(o => td(fPct(o.c) || '—', true)).join('')}</tr>` +
       `<tr><td style="text-align:left">% tasación → toma</td>${G2.map(o => td(o.tas ? fPct(o.vpp / o.tas) : '—', o.ytd)).join('')}</tr></tbody>`;
-    $(P + 'CvNote').textContent = `Tasación = registro (patente + fecha) · inspección = pasó a inspección · toma = VPP (Comprado + Revisión documental) · mes = mes de la tasación, mes completo${cm ? ` · * incluye ${MESES[cm - 1]} en curso` : ''} · respeta los filtros`;
+    $(P + 'CvNote').textContent = `Tasación = registro (patente + fecha) · inspección = pasó a inspección · toma = VPP (Comprado + Revisión documental) · tasa de toma = tomas ÷ UU vendidas del período (igual que % VPP / venta) · mes = mes de la tasación, mes completo${cm ? ` · * incluye ${MESES[cm - 1]} en curso` : ''} · respeta los filtros`;
   }
   function renderVppApEvo(G, P) {
     const box = $(P + 'AeChart'); if (!box) return;
