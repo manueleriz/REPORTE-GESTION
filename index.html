@@ -1075,6 +1075,12 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
             <div class="tbl-wrap"><table id="vppCmp" class="stbl"></table></div>
           </div>
         </div>
+        <div class="panel">
+          <div class="panel-h"><h2 id="vppAeTitle">Tiempo de respuesta de las apelaciones · evolutivo</h2><div class="legend" id="vppAeLeg"></div></div>
+          <div class="chart-box"><div id="vppAeChart"></div></div>
+          <div class="tbl-wrap" style="max-height:none;margin-top:6px"><table id="vppAeTbl" class="stbl cmp"></table></div>
+          <div class="note" id="vppAeNote" style="margin-top:6px"></div>
+        </div>
       <div class="panel">
         <div class="panel-h"><h2 id="vqTitle">VPP sobre la venta · evolutivo</h2><div class="legend" id="vqLeg"></div><div class="spacer" style="flex:1"></div>
           <div class="seg" id="vqYr"></div><div class="seg" id="vqVw"></div></div>
@@ -1143,6 +1149,12 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
             <div class="panel-h"><h2>Comparativo del mes</h2><span class="note" id="nvpCmpNote"></span></div>
             <div class="tbl-wrap"><table id="nvpCmp" class="stbl"></table></div>
           </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2 id="nvpAeTitle">Tiempo de respuesta de las apelaciones · evolutivo</h2><div class="legend" id="nvpAeLeg"></div></div>
+          <div class="chart-box"><div id="nvpAeChart"></div></div>
+          <div class="tbl-wrap" style="max-height:none;margin-top:6px"><table id="nvpAeTbl" class="stbl cmp"></table></div>
+          <div class="note" id="nvpAeNote" style="margin-top:6px"></div>
         </div>
         <div class="panel">
           <div class="panel-h"><h2>Por ciudad, marca y concesionario</h2><span class="note">Clic en una ciudad para ver sus marcas, en una marca para ver sus concesionarios y en un concesionario para ver sus vendedores (Creado por) · venta = UU facturadas del concesionario (detalle_ventas)</span><div class="spacer" style="flex:1"></div>
@@ -12603,7 +12615,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     $(P + 'Cmp').innerHTML = `<thead><tr><th style="text-align:left">Indicador</th><th>${mLbl(G.P.cur)} al ${G.D}</th><th>${mLbl(G.P.pm)}</th><th>Var.</th><th>${mLbl(G.P.py)}</th><th>Var.</th></tr></thead><tbody>` +
       rows.map(([l, k, fm, cnt]) => `<tr class="l2"><td style="text-align:left">${l}</td><td class="num"><b>${c[k] == null ? '—' : fm(c[k])}</b></td><td class="num">${G.has.pm && a[k] != null ? fm(a[k]) : '—'}</td><td class="num">${G.has.pm ? dd(c[k], a[k], cnt, k === 'canc') : '—'}</td><td class="num">${G.has.py && y[k] != null ? fm(y[k]) : '—'}</td><td class="num">${G.has.py ? dd(c[k], y[k], cnt, k === 'canc') : '—'}</td></tr>`).join('') + '</tbody>';
     $(P + 'CmpNote').textContent = 'Mes anterior y año anterior cortados al mismo día';
-    renderVppChart(G, P);
+    renderVppChart(G, P); try { renderVppApEvo(G, P); } catch (e) { console.error(e); }
     // por sucursal
     const sr = G.sucs.map(o => ({ id: o.id, ciudad: o.ciudad, ...o.cur, pm: o.pm, py: o.py }));
     const TT = { id: 'Total', ciudad: '', ...c, pm: a, py: y };
@@ -12684,6 +12696,42 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { k: 'vvm', t: 'Var. VPP MA', v: r => r.vpp - r.pm.vpp, f: r => r.pm.tas ? `${fSigned(r.vpp - r.pm.vpp)}${r.pm.vpp ? ` · ${fSignedPct(varP(r.vpp, r.pm.vpp))}` : ''}` : '—' },
       { k: 'rIV', t: '% insp. → VPP', f: r => pcol(r.rIV, c.rIV) }, { k: 'rTV', t: '% tas. → VPP', f: r => fPct(r.rTV) },
       { k: 'canc', t: 'Canceladas', f: r => fInt(r.canc) }], pr, null, { k: 'tas', asc: false }, { onSort: renderTab, ddK: new Set(['tas', 'insp', 'vpp', 'canc']), dd: (r, cc) => vDD(x => x.s === r.s && x.por === r.por, r.por + ' · ' + r.s, cc, 14) });
+  }
+  function renderVppApEvo(G, P) {
+    const box = $(P + 'AeChart'); if (!box) return;
+    const y = STATE.y, ids = new Set(G.sucs.map(o => o.id)), U = new Map();
+    for (const r of vppRows(P)) { if (r.y !== y || !ids.has(r.s) || !r.trn) continue; U.set(r.pat + '|' + r.ts, r); }
+    const med = a => { if (!a.length) return null; const s = a.slice().sort((x, z) => x - z), i = s.length >> 1; return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
+    const M = Array.from({ length: 12 }, (_, i) => ({ m: i + 1, n: 0, t: 0, L: [] }));
+    for (const r of U.values()) { const o = M[r.m - 1]; o.n += r.trn; o.t += r.tr; o.L.push(r.tr / r.trn); }
+    const Y = M.reduce((a, o) => { a.n += o.n; a.t += o.t; a.L.push(...o.L); return a; }, { n: 0, t: 0, L: [], ytd: true });
+    const G2 = [...M, Y].map(o => ({ ...o, l: o.ytd ? 'YTD' : MES3[o.m - 1], av: o.n ? o.t / o.n : null, md: med(o.L), mx: o.L.length ? Math.max(...o.L) : null }));
+    const cB = 'var(--s-meta)', cL = '#e0a100', f1 = v => v == null ? '—' : nf1.format(v);
+    $(P + 'AeTitle').textContent = `Tiempo de respuesta de las apelaciones · ${y} · minutos`;
+    $(P + 'AeLeg').innerHTML = `<span><i style="background:${cB}"></i>Promedio (min)</span><span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${cL}" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="11" cy="6" r="3.5" fill="${cL}"/></svg>Mediana (min)</span><span><i style="background:var(--s-proy)"></i>YTD</span>`;
+    const W = Math.max(box.clientWidth || 800, 320), H = 280, mg = { t: 24, r: 20, b: 44, l: 44 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
+    const mx = Math.max(1, ...G2.map(o => Math.max(o.av || 0, o.md || 0))) * 1.15, yv = v => base - v / mx * ih, gw = iw / G2.length, bw = Math.min(38, gw * 0.55), X = i => mg.l + gw * i + gw / 2;
+    let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+    for (const t of niceTicks(mx / 1.15)) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${yv(t)}" y2="${yv(t)}" stroke="var(--line)" ${t ? 'stroke-dasharray="2 4"' : ''}/><text x="${mg.l - 6}" y="${yv(t) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink-3)">${nf0.format(t)}</text>`;
+    s += `<line x1="${mg.l + gw * 12}" x2="${mg.l + gw * 12}" y1="${mg.t}" y2="${base}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+    G2.forEach((o, i) => { const cx = X(i);
+      if (o.av != null) s += `<rect x="${cx - bw / 2}" y="${yv(o.av)}" width="${bw}" height="${base - yv(o.av)}" fill="${o.ytd ? 'var(--s-proy)' : cB}"/><text x="${cx}" y="${yv(o.av) - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${f1(o.av)}</text>`;
+      else s += `<text x="${cx}" y="${base - 6}" text-anchor="middle" font-size="10" fill="var(--ink-3)">s/d</text>`;
+      s += `<text x="${cx}" y="${base + 15}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="${o.ytd ? 700 : 400}">${o.l}</text><text x="${cx}" y="${base + 29}" text-anchor="middle" font-size="10" fill="var(--ink-3)">${o.n ? 'n ' + fInt(o.n) : ''}</text>`; });
+    const pts = G2.slice(0, 12).map((o, i) => o.md == null ? null : [X(i), yv(o.md)]).filter(Boolean);
+    if (pts.length > 1) s += `<path d="${smoothPath(pts)}" fill="none" stroke="${cL}" stroke-width="2.2" stroke-dasharray="5 4"/>`;
+    G2.forEach((o, i) => { if (o.md != null) s += `<circle cx="${X(i)}" cy="${yv(o.md)}" r="${o.ytd ? 4.5 : 3.5}" fill="${cL}"/>`; });
+    G2.forEach((o, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
+    box.innerHTML = s + '</svg>';
+    box.querySelectorAll('.hit').forEach(el => { const o = G2[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${o.ytd ? 'YTD ' + y : MESES[o.m - 1] + ' ' + y}</div><div class="r"><span>Apelaciones con fechas</span><b class="num">${fInt(o.n)}</b></div><div class="r"><span>Promedio</span><b class="num">${f1(o.av)} min</b></div><div class="r"><span>Mediana</span><b class="num">${f1(o.md)} min</b></div><div class="r"><span>Máximo</span><b class="num">${f1(o.mx)} min</b></div>`); el.onmouseleave = () => tipOff(); });
+    const td = (v, b) => `<td${b ? ' style="font-weight:700"' : ''}>${v}</td>`;
+    $(P + 'AeTbl').innerHTML = `<thead><tr><th style="text-align:left">${y}</th>${G2.map(o => `<th>${o.l}</th>`).join('')}</tr></thead><tbody>` +
+      `<tr><td style="text-align:left">Apelaciones con fechas</td>${G2.map(o => td(o.n ? fInt(o.n) : '—', o.ytd)).join('')}</tr>` +
+      `<tr><td style="text-align:left"><b>Promedio (min)</b></td>${G2.map(o => td(f1(o.av), true)).join('')}</tr>` +
+      `<tr><td style="text-align:left">Mediana (min)</td>${G2.map(o => td(f1(o.md), o.ytd)).join('')}</tr>` +
+      `<tr><td style="text-align:left">Máximo (min)</td>${G2.map(o => td(f1(o.mx), o.ytd)).join('')}</tr></tbody>`;
+    const sd = M.filter(o => !o.n && (y < new Date().getFullYear() || o.m <= new Date().getMonth() + 1)).map(o => MES3[o.m - 1]);
+    $(P + 'AeNote').textContent = `Tiempo = Fecha de Respuesta Apelación − Fecha Solicitud (columnas de la base VPP), por apelación; mes = mes de la tasación · respeta los filtros de zona y sucursal` + (sd.length ? ` · sin fechas de apelación en la base: ${sd.join(', ')}` : '');
   }
   function renderVppChart(G, P) {
     const box = $(P + 'Chart'), M = G.evo;
