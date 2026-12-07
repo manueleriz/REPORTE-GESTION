@@ -1390,7 +1390,8 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
     <div id="tabNue" hidden>
       <div class="panel" id="nueEmpty" hidden><div style="padding:24px" class="muted">Para la vertical de nuevos deja en la carpeta (08 NUEVOS) el archivo <b>ANAC NUEVOS.xlsx</b> (mercado, regiones y marcas) y los archivos <b>detalle_ventas_*.csv</b> (ventas propias).</div></div>
       <div id="nueBody">
-        <div class="panel" id="nueMesP" style="padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Período de la vista:</b><div class="seg" id="nueYr"></div><div class="seg" id="nueMes" style="flex-wrap:wrap"></div><span class="note" id="nueMesNote"></span></div>
+        <div class="panel" id="nueMesP" style="padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Período de la vista:</b><div class="seg" id="nueYr"></div><div class="seg" id="nueMes" style="flex-wrap:wrap"></div><span class="note" id="nueMesNote"></span>
+          <span style="flex-basis:100%;height:0"></span><b style="font-size:13px">Regiones:</b><div class="seg" id="nueRegF" style="flex-wrap:wrap"></div><span class="note" id="nueRegFN"></span></div>
         <div class="panel" id="nueSubP" style="padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Vista:</b><div class="seg" id="nueSub"></div><span class="note" id="nueSubNote"></span></div>
         <div data-nsub="shr">
           <div class="panel">
@@ -5018,7 +5019,7 @@ const CORE = (() => {
   function nuevosAnalisis(model, f) {
     const N = model.nuevos; if (!N) return { hasData: false };
     const CUT = nueCut(N, f);
-    const regs = NREG.filter(([k]) => !f.zona || norm(NREG_Z[k]) === norm(f.zona));
+    const RSEL = nueRegSel(f), regs = NREG.filter(([k]) => RSEL ? RSEL.has(k) : (!f.zona || norm(NREG_Z[k]) === norm(f.zona)));
     const RK = regs.map(r => r[0]);
     const prev = x => x % 100 === 1 ? x - 89 : x - 1, py = x => x - 100;
     const okYM = Object.keys(N.mer).map(Number).filter(k => NREG.every(([r]) => N.zon[r][k] != null)).sort((a, b) => a - b);
@@ -5128,6 +5129,7 @@ const CORE = (() => {
   // sucursal = concesionario de nuevos ("Sucursal de venta" del VPP); venta = UU facturadas del concesionario (detalle_ventas)
   const NREG_ALL = [['MAULE', 'Maule'], ['NUBLE', 'Ñuble'], ['BIO', 'Bío Bío'], ['LA', 'Los Ángeles'], ['OH', "O'Higgins"]];
   const NREG_ZA = { MAULE: 'Longitudinal', NUBLE: 'Longitudinal', LA: 'Longitudinal', BIO: 'CONCEPCION', OH: 'Longitudinal' };   // Rancagua (O'Higgins) en Zona Longitudinal, como en detalle_ventas (Manuel, 13-10)
+  const nueRegSel = f => Array.isArray(f.nueRegs) && f.nueRegs.length ? new Set(f.nueRegs) : null;   // regiones elegidas en Nuevos (Manuel 07-12)
   const nRegOk = f => new Set(NREG_ALL.map(r => r[0]).filter(k => !f.zona || norm(NREG_ZA[k]) === norm(f.zona)));
   function vppNuevos(model, f, flt) {   // flt (opcional, Manuel 19-10): { ciu: Set de ciudades, mar: Set de marcas } · vacío = todas
     const N = model.nuevos, V = (N && N.vpp) || [];
@@ -5193,11 +5195,15 @@ const CORE = (() => {
   const marcaC = b => { const x = String(b || '').trim().toUpperCase(); return MARCA_C[x] || x; };
   const PER_LBL = { mes: 'Mes', tri: 'Trimestre', sem: 'Semestre', ano: 'Año' };
   function nuevosMarcas(model, f, gran, sel, perSel) {
+    if (nueRegSel(f)) return nuevosMarcas0(model, f, gran, sel, perSel, nueRegSel(f));
+    return nuevosMarcas0(model, f, gran, sel, perSel, null);
+  }
+  function nuevosMarcas0(model, f, gran, sel, perSel, RSEL) {
     const N = model.nuevos; if (!N) return { hasData: false };
     const CUT = nueCut(N, f);
     gran = PER_LBL[gran] ? gran : 'mes';
     const REP = new Set(NUEVOS_MARCAS), grp = b => REP.has(b) ? b : 'OTRAS';
-    const okR = nRegOk(f);
+    const okR = RSEL || nRegOk(f);
     const months = Object.keys(N.mer).map(Number).filter(k => Object.values(N.mar).some(o => o[k] != null)).sort((a, b) => a - b);
     if (!months.length) return { hasData: false };
     const MK = {}, OUR = {}, add = (O, b, k, v) => { const o = O[b] || (O[b] = {}); o[k] = (o[k] || 0) + v; };
@@ -8357,6 +8363,15 @@ const CORE = (() => {
     const ymL2 = k => `${MES3[k % 100 - 1]} ${String(Math.floor(k / 100)).slice(2)}`;
     const sm = t => `<span class="muted" style="font-size:10.5px;font-weight:400">${t}</span>`;
     const fP = v => v == null || !isFinite(v) ? '—' : nf1.format(v * 100) + '%';
+    // filtro de regiones (selección múltiple; Bío Bío y Los Ángeles separados). Vacío = según el filtro Zona
+    { const ALLR = [['MAULE', 'Maule'], ['NUBLE', 'Ñuble'], ['BIO', 'Bío Bío'], ['LA', 'Los Ángeles'], ['OH', "O'Higgins"]], sel = Array.isArray(STATE.nueRegs) && STATE.nueRegs.length ? new Set(STATE.nueRegs) : null;
+      $('nueRegF').innerHTML = `<button data-g="__z" class="${sel ? '' : 'on'}">Según filtro Zona</button><button data-g="__all" class="${sel && sel.size === ALLR.length ? 'on' : ''}">Todas</button>` +
+        ALLR.map(([k, n]) => `<button data-g="${k}" class="${(sel ? sel.has(k) : RK.includes(k)) ? 'on' : ''}"${sel ? '' : ' style="opacity:.75"'}>${n}</button>`).join('');
+      $('nueRegFN').textContent = sel ? `${sel.size} ${sel.size === 1 ? 'región elegida' : 'regiones elegidas'} · mandan sobre el filtro Zona en esta pestaña` : (STATE.zona ? `Zona ${STATE.zona}: ${RK.map(k => RN[k]).join(', ')} · clic para elegir regiones` : 'Clic para elegir una o más regiones');
+      $('nueRegF').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
+        if (g === '__z') STATE.nueRegs = null; else if (g === '__all') STATE.nueRegs = ALLR.map(r => r[0]);
+        else { const s = new Set(sel || []); s.has(g) ? s.delete(g) : s.add(g); STATE.nueRegs = s.size ? [...s] : null; }
+        NX_DD.shr = null; renderTab(); }; }
     // sub-pestañas
     const SUBS = [['shr', 'Nuestro share'], ['mer', 'Mercado'], ['mar', 'Marcas'], ['com', 'Comunas'], ['pot', 'UU potenciales']];
     $('nueSub').innerHTML = SUBS.map(([g, l]) => `<button data-g="${g}" class="${g === NX_SUB ? 'on' : ''}">${l}</button>`).join('');
