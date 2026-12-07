@@ -4678,7 +4678,8 @@ const CORE = (() => {
     if (!L.length) return { hasData: false };
     const ok = new Set(model.sucursales.filter(passF(f)).map(s => s.id));
     const mk = (y, m) => y * 100 + m;
-    const cur = mk(f.y, f.m), pm = f.m === 1 ? mk(f.y - 1, 12) : mk(f.y, f.m - 1), py = mk(f.y - 1, f.m);
+    /*multi3*/ const PL_ = perList(f) || [[f.y, f.m]], cur = mk(f.y, f.m), pm = mk(...perShift(f.y, f.m, PL_.length)), py = mk(f.y - 1, f.m);
+    const SETS = { cur: new Set(PL_.map(q => mk(q[0], q[1]))), pm: new Set(PL_.map(q => mk(...perShift(q[0], q[1], PL_.length)))), py: new Set(PL_.map(q => mk(q[0] - 1, q[1]))) };
     const blank = () => ({ la: 0, vr: 0, vd: 0, va: 0, lc: 0, sg: 0, taW: 0, taN: 0, ncW: 0, ncN: 0, alW: 0, alN: 0, lr: 0, lp: 0, lpN: 0 });
     const add = (o, r) => { o.la += r.la; o.vr += r.vr; o.vd += r.vd; o.va += r.va; o.lc += r.lc; o.sg += r.sg; if (r.lr != null) o.lr += r.lr; if (r.lp != null) { o.lp += r.lp; o.lpN++; }
       if (r.ta != null && r.lc > 0) { o.taW += r.ta * r.lc; o.taN += r.lc; } if (r.nc != null && r.la > 0) { o.ncW += r.nc * r.la; o.ncN += r.la; } if (r.al != null && r.la > 0) { o.alW += r.al * r.la; o.alN += r.la; } };
@@ -4692,13 +4693,13 @@ const CORE = (() => {
     const fin = (o, k) => { const i = info[k]; o.tc = o.la ? o.vd / o.la : null; o.pc = o.la ? o.lc / o.la : null; o.psg = o.la ? o.sg / o.la : null;
       o.ta = o.taN ? o.taW / o.taN : null; o.nc = o.ncN ? o.ncW / o.ncN / 100 : null; o.al = o.alN ? o.alW / o.alN : null;
       o.meta = i && i.meta ? i.meta / 100 : null; o.cumpl = o.tc != null && o.meta ? o.tc / o.meta : null;
-      o.av = i ? i.av : 1; o.laP = o.la / (o.av || 1); o.vdP = o.vd / (o.av || 1); o.lcP = o.lc / (o.av || 1);
+      o.av = i && !(PL_.length > 1 && SETS.cur.has(k)) ? i.av : 1; o.laP = o.la / (o.av || 1); o.vdP = o.vd / (o.av || 1); o.lcP = o.lc / (o.av || 1);
       // leads generados vs el mismo día del mes anterior (columna % MA leads generados del cierre_digital_marca)
       o.vLg = o.lpN && o.lp > 0 ? o.lr / o.lp - 1 : null; o.dLg = o.lpN ? o.lr - o.lp : null;
       if (i && i.tot) { o.pc = null; o.psg = null; o.lc = null; o.lcP = null; o.sg = null; }   // mes cargado desde cierre_digital_marca: sin contactabilidad ni detalle por ejecutivo
       return o; };
     const T = { cur: blank(), pm: blank(), py: blank() }, S = {}, V = {}, E = {};
-    const which = k => k === cur ? 'cur' : k === pm ? 'pm' : k === py ? 'py' : null;
+    const which = k => SETS.cur.has(k) ? 'cur' : SETS.pm.has(k) ? 'pm' : SETS.py.has(k) ? 'py' : null;
     for (const r of L) {
       if (!ok.has(r.s)) continue;
       const k = mk(r.y, r.m);
@@ -5468,7 +5469,7 @@ const CORE = (() => {
     const suc = id => bySuc[id] || (bySuc[id] = { id, tot: 0, emp: 0, fac: 0, ab: 0, nc: 0, rut: 0, nom: 0, lp: 0, dsc: 0, mgc: 0, m1: 0, lpM1: 0, lpMgc: 0 });
     const addM = (o, x, g) => { if (x.lp) { o.lp += g * x.lp; if (x.dsc != null) o.dsc += g * x.dsc; if (x.m1 != null) { o.m1 += g * x.m1; o.lpM1 += g * x.lp; } if (x.mgc != null) { o.mgc += g * x.mgc; o.lpMgc += g * x.lp; } } };
     for (const r of model.sales) {
-      if (!ids.has(r.s) || r.y !== y || r.m !== m || r.d > D || !r.g) continue;
+      if (!ids.has(r.s) || !perIn(f, r.y, r.m, r.d, D) || !r.g) continue;
       const o = suc(r.s); o.tot += r.g;
       const cli = (r.x && r.x.cli) || r.cli || '', mot = motivo(r.cr, cli); if (!mot.length) continue;
       const tipo = r.g < 0 ? 'Nota de crédito' : r.src ? 'Facturada (Llaima)' : 'Facturada';
@@ -6407,9 +6408,10 @@ const CORE = (() => {
 
   // ---------- Render ----------
   // Barra global de filtros (propuesta 1, Manuel 19-10): período + filtros activos con ✕, Limpiar, y filtro cruzado (botón "filtrar" junto a una sucursal o ciudad en los cuadros)
-  const MULTI_OK = { vpp: 1, nvpp: 1, res: 'Suman los meses: tarjetas de Venta TTL y meta, Detalle por Zona · Ciudad · Sucursal y su detalle por vendedor. El resto de los cuadros de esta página muestra sólo ', emb: 1, rent: 1, mgn: 1, dif: 1, fi: 1, prd: 1, per: 1, comp: 1, mix: 1 };
+  const MULTI_OK = { lds: 1, cemp: 1, vpp: 1, nvpp: 1, res: 'Suman los meses: tarjetas de Venta TTL y meta, Detalle por Zona · Ciudad · Sucursal y su detalle por vendedor. El resto de los cuadros de esta página muestra sólo ', emb: 1, rent: 1, mgn: 1, dif: 1, fi: 1, prd: 1, per: 1, comp: 1, mix: 1 };
   function multiNote() { if (!STATE || !STATE.per) return ''; const ok = MULTI_OK[TAB], mm = MESES[STATE.m - 1] + ' ' + STATE.y;
     if (ok === 1) return (XMODE[TAB] && XMODE[TAB] !== 'mes') ? `Esta página suma los meses elegidos sólo con la vista «Mes»; con ${XMODE[TAB] === 'ytd' ? 'Año' : '3 meses'} usa el período hasta ${mm}.` : '';
+    if (['stk', 'mix', 'comp', 'bstk', 'abs', 'ppr', 'pmk', 'evo', 'prod', 'nue', 'gld', 'icte', 'ictj', 'ict'].includes(TAB)) return `Esta página es una foto o tiene su propio período, así que no suma meses: usa ${mm} (último mes elegido).`;
     return ok ? ok + mm + '.' : `Esta página todavía no suma varios meses: muestra sólo ${mm} (último mes elegido).`; }
   const F_LBL = [['zona', 'Zona'], ['ciudad', 'Ciudad'], ['jefe', 'Jefe'], ['suc', 'Sucursal'], ['vend', 'Vendedor']];
   function renderFBar() {
@@ -11119,7 +11121,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     }
     const T = G.T, P = G.P, part = P.cur.partial;
     { const SD = (MODEL.leadsSnapDays || {})[P.cur.y * 100 + P.cur.m]; $('xPer').dataset.foto = LDS_FOTO ? `foto de la carga del ${LDS_FOTO.fd}-${LDS_FOTO.m}` : SD && SD.cierre && !part ? 'cierre del mes' : SD ? `último archivo (día ${SD.last})` : ''; }
-    $('xPer').textContent = `Leads digitales · ${MESES[P.cur.m - 1]} ${P.cur.y}` + ($('xPer').dataset.foto ? ` · ${$('xPer').dataset.foto}` : '') + (part ? `, al ${P.cur.corte} (avance ${fPct(P.cur.av)} de días hábiles; proyectado = real ÷ avance)` : ' (mes cerrado)') + ` · vs ${mesLbl(P.pm)} y ${mesLbl(P.py)}`;
+    $('xPer').textContent = `Leads digitales · ${STATE.per ? fPerTxt(STATE) + ' (suma; comparativos: período anterior y mismos meses del año anterior) · último mes' : ''} ${MESES[P.cur.m - 1]} ${P.cur.y}` + ($('xPer').dataset.foto ? ` · ${$('xPer').dataset.foto}` : '') + (part ? `, al ${P.cur.corte} (avance ${fPct(P.cur.av)} de días hábiles; proyectado = real ÷ avance)` : ' (mes cerrado)') + ` · vs ${mesLbl(P.pm)} y ${mesLbl(P.py)}`;
     const vs = (a, b, lbl) => b ? `${lbl} <span style="color:${a >= b ? 'var(--good)' : 'var(--bad)'}">${fSignedPct(varP(a, b))}</span>` : '';
     $('xKpis').innerHTML =
       kcard(fInt(T.cur.la), `Leads${part ? ` · proy. ${fInt(T.cur.laP)}` : ''} · ${vs(T.cur.laP, T.pm.la, 'MA')} · ${vs(T.cur.laP, T.py.la, 'AA')}`, 'Variaciones con el proyectado del mes en curso') +
