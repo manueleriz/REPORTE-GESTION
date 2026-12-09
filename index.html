@@ -4027,6 +4027,19 @@ const CORE = (() => {
     return { hasData: true, leadsOk, nUU: tall.size, n, rows, desde: chk[0], hasta: fks[fks.length - 1], bySuc: Object.fromEntries(Object.entries(bySuc).map(([k, o]) => [k, { n: o.n, uu: o.pats.size }])) };
   }
 
+  function leadsEnTallerSuc(model, f) {
+    const ST = model.invSt || {}, FK = model.invFk || [], gl = model.gl || {}; if (!FK.length) return { hasData: false, by: {} };
+    const ok = new Set(model.sucursales.filter(passF(f)).map(s => s.id)), np = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const slAt = (A, k) => { let v = ''; for (const r of A) { if (r[0] > k) break; v = r[1]; } return v; }, ST2 = {};
+    for (const [p, A] of Object.entries(ST)) ST2[np(p)] = A;
+    const by = {}, seen = new Set();
+    for (const r of [...(gl.rows || []), ...(gl.desc || [])]) { const p = np(r.pat); if (!p || !ok.has(r.s) || !perIn(f, r.y, r.m, r.d, f.d)) continue;
+      const kk = p + '|' + r.ts + '|' + (r.rutRaw || r.cli || ''); if (seen.has(kk)) continue; seen.add(kk);
+      const k = K(r.y, r.m, r.d), A = ST2[p]; if (!A || k < FK[0] || slAt(A, k) !== 'TALLER') continue;
+      (by[r.s] || (by[r.s] = [])).push(r); }
+    return { hasData: true, by };
+  }
+
   // ---------- Leads: tiempo de maduración lead → venta (Manuel 17-11) ----------
   // per: 'mes' (mes seleccionado) · '3m' (mes seleccionado y 2 anteriores) · 'ytd' (enero al mes seleccionado)
   function leadMad(model, f, per) {
@@ -5986,7 +5999,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -11192,16 +11205,18 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     }).join('') + '</tbody>';
     $('ldsCmpNote').textContent = part ? 'Cantidades: real y proyectada; % y tiempos se comparan tal cual' : '';
     // por sucursal
-    const sr = G.sucs.map(o => ({ id: o.id, zona: o.zona, ciudad: o.ciudad, ...o.cur, pm: o.pm, py: o.py }));
-    const TT = { id: 'Total', zona: '', ciudad: '', ...T.cur, pm: T.pm, py: T.py };
+    const LTS = CORE.leadsEnTallerSuc(MODEL, STATE), ltB = LTS.by || {};
+    const sr = G.sucs.map(o => ({ id: o.id, zona: o.zona, ciudad: o.ciudad, ...o.cur, pm: o.pm, py: o.py, lrT: LTS.hasData ? (ltB[o.id] || []).length : null }));
+    const TT = { id: 'Total', zona: '', ciudad: '', ...T.cur, pm: T.pm, py: T.py, lrT: LTS.hasData ? G.sucs.reduce((a, o) => a + (ltB[o.id] || []).length, 0) : null };
     const vcell = (a, b) => b ? `<span class="${a >= b ? 'pos' : 'neg'}">${fSignedPct(varP(a, b))}</span>` : '<span class="muted">—</span>';
     // 3 cuadros (Manuel 20-10): 1 leads recibidos/asignados/proyectados · 2 venta y tasa de cierre · 3 contacto y gestión oportuna
     const c0 = { k: 'id', t: 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b>${esc(r.id)}</b> <span class="muted" style="font-size:11px">${esc(r.ciudad || '')}</span>` };
     const cLa = { k: 'la', t: 'Leads asignados', f: r => `<b>${fInt(r.la)}</b>` };
     const ppC = (a, b, inv) => a == null || b == null ? '<span class="muted">—</span>' : `<span class="${signCls(inv ? b - a : a - b)}">${ppF(a - b)}</span>`;
     const hC = (a, b) => a == null || b == null ? '<span class="muted">—</span>' : `<span class="${signCls(b - a)}">${a - b > 0 ? '+' : ''}${nf1.format(a - b)}</span>`;
-    const cols1 = [c0, ...(T.cur.vLg != null ? [{ k: 'lr', t: 'Leads recibidos (generados)', f: r => fInt(r.lr) }, { k: 'lpg', t: 'Recibidos MA misma fecha', v: r => r.lp, f: r => r.lpN ? fInt(Math.round(r.lp)) : '—' },
-        { k: 'vLg', t: 'Var. recibidos MA', f: r => r.vLg == null ? '—' : `<b class="${signCls(r.vLg)}">${fSignedPct(r.vLg)}</b>` }, { k: 'dLg', t: 'Dif. MA', f: r => r.dLg == null ? '—' : `<span class="${signCls(r.dLg)}">${r.dLg >= 0 ? '+' : ''}${fInt(Math.round(r.dLg))}</span>` }] : []),
+    const cLT = { k: 'lrT', t: '<span title="Leads de la base lead_* cuya patente consultada estaba en TALLER (inventario) a la fecha del lead">Leads recibidos de UU en taller</span>', f: r => r.lrT == null ? '—' : fInt(r.lrT) };
+    const cols1 = [c0, ...(T.cur.vLg != null ? [{ k: 'lr', t: 'Leads recibidos (generados)', f: r => fInt(r.lr) }, cLT, { k: 'lpg', t: 'Recibidos MA misma fecha', v: r => r.lp, f: r => r.lpN ? fInt(Math.round(r.lp)) : '—' },
+        { k: 'vLg', t: 'Var. recibidos MA', f: r => r.vLg == null ? '—' : `<b class="${signCls(r.vLg)}">${fSignedPct(r.vLg)}</b>` }, { k: 'dLg', t: 'Dif. MA', f: r => r.dLg == null ? '—' : `<span class="${signCls(r.dLg)}">${r.dLg >= 0 ? '+' : ''}${fInt(Math.round(r.dLg))}</span>` }] : [cLT]),
       cLa, ...(part ? [{ k: 'laP', t: 'Asignados proy.', f: r => fInt(r.laP) }] : []),
       { k: 'lpm', t: `Asignados ${MES3[P.cur.m === 1 ? 11 : P.cur.m - 2]}`, v: r => r.pm.la, f: r => fInt(r.pm.la) },
       { k: 'vpm', t: part ? 'Var. MA real' : 'Var. MA', v: r => varP(r.la, r.pm.la), f: r => vcell(r.la, r.pm.la) }, ...(part ? [{ k: 'vpmP', t: 'Var. MA proy.', v: r => varP(r.laP, r.pm.la), f: r => vcell(r.laP, r.pm.la) }] : []),
@@ -11229,7 +11244,8 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       { k: 'al', t: 'Act./lead', f: r => r.al == null ? '—' : nf1.format(r.al) }];
     const noDet = T.cur.pc == null;   // mes sin detalle de contactabilidad: el cuadro 3 lo indica
     const clk = { click: id => { ldsSel = ldsSel === id ? null : id; renderLds(); } };
-    sortTable($('ldsTbl'), 'lds', cols1, sr, TT, { k: 'la', asc: false }, clk);
+    sortTable($('ldsTbl'), 'lds', cols1, sr, TT, { k: 'la', asc: false }, { ...clk, onSort: renderLds, ddK: new Set(['lrT']),
+      dd: (r, cc, isT) => { const D = isT ? G.sucs.flatMap(o => ltB[o.id] || []) : (ltB[r.id] || []); return { html: ddLeads(D, cols1.length, `Leads recibidos de UU en taller · ${esc(isT ? 'Total' : r.id)}`) }; } });
     sortTable($('ldsTbl2'), 'lds2', cols2, sr, TT, { k: 'la', asc: false }, clk);
     // 2b (Manuel 17-11): TC digital sacando los leads asignados de UU que llevan todo el mes en taller
     { const LT = CORE.leadsTaller(MODEL, { ...STATE, y: P.cur.y, m: P.cur.m }), kL = k => `${k % 100}-${Math.floor(k / 100) % 100}`;
