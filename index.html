@@ -9867,17 +9867,38 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     const L = fiEntView === 'ent' ? F.ents : F.segs, tot = L.reduce((t, e) => t + e.uu, 0), mx = Math.max(1, ...L.map(e => e.uu));
     $('fiEnt').innerHTML = (L.map(e => `<div class="hb"><span class="nm" title="${esc(e.id)}">${esc(e.id)}</span><span class="bar"><b style="width:${e.uu / mx * 100}%"></b></span><span class="vv num"><b>${fInt(e.uu)}</b> · ${fPct(div0(e.uu, tot))} · ${fiEntView === 'ent' ? `${mil(div0(e.cf, e.uu))} M$ com.` : `${mil(div0(e.cs, e.uu))} M$ com.`}</span></div>`).join('') || '<div class="muted">Sin datos</div>') +
       (fiEntView === 'ent' ? `<div class="muted" style="font-size:12px;margin-top:8px">Tipo: Crédito convencional ${fInt(T.conv)} · Compra Inteligente ${fInt(T.ci)} · % financiado sobre precio ${fPct(div0(T.mf, T.pvf)) || '—'}</div>` : '');
-    // tabla por sucursal
+    // tabla por sucursal (Manuel 09-12: créditos vs meta Forum, MA y AA a la misma fecha, Forum)
+    const FI_META = 0.45, isFo = x => !!x.ent && /forum/i.test(x.ent), kk = r => r.y * 10000 + r.m * 100 + r.d;
+    const shF = n => { const sh = (y, m) => { let yy = y, mm = m - n; while (mm < 1) { mm += 12; yy--; } return [yy, mm]; }, [y, m] = sh(STATE.y, STATE.m), PL = perList(STATE);
+      return { ...STATE, y, m, d: Math.min(STATE.d, CORE.dim(y, m)), per: PL ? PL.map(q => sh(q[0], q[1])) : STATE.per }; };
+    const nSh = perList(STATE) ? perList(STATE).length : XMODE.fi === '3m' ? 3 : 1, PM = CORE.fyi(MODEL, shF(nSh), XMODE.fi).P, PA = CORE.fyi(MODEL, shF(12), XMODE.fi).P;
+    const sOk = new Set(F.sucs.map(o => o.id)), agg = P => { const o = { Total: { uu: 0, fin: 0, fo: 0 } };
+      for (const r of MODEL.sales) { if (r.src || !r.x || !sOk.has(r.s) || !P.in(kk(r))) continue;
+        const b = o[r.s] || (o[r.s] = { uu: 0, fin: 0, fo: 0 }); b.uu += r.g; if (r.x.ent) b.fin += r.g; if (isFo(r.x)) b.fo += r.g; } return o; };
+    const AC = agg(F.P), AM = agg(PM), AA = agg(PA), z = { uu: 0, fin: 0, fo: 0 };
+    for (const A of [AC, AM, AA]) { A.Total = { uu: 0, fin: 0, fo: 0 }; for (const id of sOk) { const b = A[id]; if (b) for (const k in z) A.Total[k] += b[k]; } }
+    const rowsF = F.sucs.map(o => ({ ...o, fo: (AC[o.id] || z).fo, cm: AM[o.id] || z, ca: AA[o.id] || z })), TF = { id: 'Total', ciudad: '', ...T, fo: AC.Total.fo, cm: AM.Total, ca: AA.Total };
+    const falt = r => Math.ceil(FI_META * r.uu - 1e-9) - r.fo, falC = v => v > 0 ? `<b style="color:var(--bad)">${fInt(v)}</b>` : `<span style="color:var(--good)">✓${v < 0 ? ' +' + fInt(-v) : ''}</span>`;
+    const vC = (a, b) => b ? `<span class="${signCls(a / b - 1)}">${fSignedPct(a / b - 1)}</span>` : '<span class="muted">—</span>';
+    const pC = (a, b) => a == null || b == null ? '<span class="muted">—</span>' : `<span class="${signCls(a - b)}">${ppF(a - b)}</span>`;
+    const pfo = o => div0(o.fo, o.fin), lM = `${MES3[shF(nSh).m - 1]}`, lA = `${MES3[STATE.m - 1]} ${STATE.y - 1}`;
     const cols = [{ k: 'id', t: 'Sucursal', l: 1, f: r => esc(r.id) }, { k: 'ciudad', t: 'Ciudad', l: 1, f: r => esc(r.ciudad) }, { k: 'uu', t: 'UU', f: r => fInt(r.uu) },
-      { k: 'pfin', t: '% Crédito', v: r => div0(r.fin, r.uu), f: r => `<b>${fPct(div0(r.fin, r.uu))}</b>` }, { k: 'mfp', t: 'Monto prom. (MM$)', v: r => div0(r.mf, r.fin), f: r => mm(div0(r.mf, r.fin)) },
-      { k: 'pmf', t: '% Financiado', v: r => div0(r.mf, r.pvf), f: r => fPct(div0(r.mf, r.pvf)) }, { k: 'cf', t: 'Com. fin. total (M$)', f: r => mil(r.cf) },
-      { k: 'cfp', t: 'Com. por crédito (M$)', v: r => div0(r.cf, r.fin), f: r => mil(div0(r.cf, r.fin)) }, { k: 'pseg', t: '% Seguros', v: r => div0(r.seg, r.uu), f: r => `<b>${fPct(div0(r.seg, r.uu))}</b>` },
-      { k: 'cs', t: 'Com. seg. (M$)', f: r => mil(r.cs) }, { k: 'pvpp', t: '% Parte pago', v: r => div0(r.vpp, r.uu), f: r => `<b>${fPct(div0(r.vpp, r.uu))}</b>` }, { k: 'vppp', t: 'VPP prom. (MM$)', v: r => div0(r.vppv, r.vpp), f: r => mm(div0(r.vppv, r.vpp)) }];
-    { const kk = r => r.y * 10000 + r.m * 100 + r.d, FL = { uu: [() => true, 'UU'], pfin: [x => x.ent, 'UU con crédito'], pseg: [x => x.seg, 'UU con seguro'], pvpp: [x => x.vpp, 'UU con parte de pago'] };
-      sortTable($('fiTbl'), 'fi', cols, F.sucs, { id: 'Total', ciudad: '', ...T }, { k: 'uu', asc: false }, { onSort: renderFi, ddK: new Set(Object.keys(FL)),
+      { k: 'pfin', t: '% Crédito', v: r => div0(r.fin, r.uu), f: r => `<b>${fPct(div0(r.fin, r.uu))}</b>` }, { k: 'fin', t: 'Créditos', f: r => `<b>${fInt(r.fin)}</b>` },
+      { k: 'fal', t: `<span title="Meta: PNT Forum ${nf0.format(FI_META * 100)} % (plan comercial) = ${nf0.format(FI_META * 100)} % de las UU facturadas en créditos Forum">Faltan para meta Forum ${nf0.format(FI_META * 100)} %</span>`, v: r => falt(r), f: r => falC(falt(r)) },
+      { k: 'finM', t: `Créditos ${lM} (MA)`, v: r => r.cm.fin, f: r => fInt(r.cm.fin) }, { k: 'pfinM', t: '% Crédito MA', v: r => div0(r.cm.fin, r.cm.uu), f: r => fPct(div0(r.cm.fin, r.cm.uu)) || '—' },
+      { k: 'vfinM', t: 'Var. créditos MA', v: r => r.cm.fin ? r.fin / r.cm.fin - 1 : null, f: r => vC(r.fin, r.cm.fin) },
+      { k: 'finA', t: `Créditos ${lA} (AA)`, v: r => r.ca.fin, f: r => fInt(r.ca.fin) }, { k: 'pfinA', t: '% Crédito AA', v: r => div0(r.ca.fin, r.ca.uu), f: r => fPct(div0(r.ca.fin, r.ca.uu)) || '—' },
+      { k: 'vfinA', t: 'Var. créditos AA', v: r => r.ca.fin ? r.fin / r.ca.fin - 1 : null, f: r => vC(r.fin, r.ca.fin) },
+      { k: 'fo', t: 'Créditos Forum', f: r => `<b>${fInt(r.fo)}</b>` }, { k: 'pfo', t: '% Forum s/ créditos', v: r => pfo(r), f: r => `<b>${fPct(pfo(r)) || '—'}</b>` },
+      { k: 'pfoM', t: '% Forum MA', v: r => pfo(r.cm), f: r => fPct(pfo(r.cm)) || '—' }, { k: 'dfoM', t: 'Var. Forum MA', v: r => pfo(r) != null && pfo(r.cm) != null ? pfo(r) - pfo(r.cm) : null, f: r => pC(pfo(r), pfo(r.cm)) },
+      { k: 'pfoA', t: '% Forum AA', v: r => pfo(r.ca), f: r => fPct(pfo(r.ca)) || '—' }, { k: 'dfoA', t: 'Var. Forum AA', v: r => pfo(r) != null && pfo(r.ca) != null ? pfo(r) - pfo(r.ca) : null, f: r => pC(pfo(r), pfo(r.ca)) }];
+    { const FL = { uu: [() => true, 'UU', F.P], pfin: [x => x.ent, 'UU con crédito', F.P], fin: [x => x.ent, 'Créditos', F.P], finM: [x => x.ent, 'Créditos MA', PM], finA: [x => x.ent, 'Créditos AA', PA],
+        fo: [isFo, 'Créditos Forum', F.P], pfo: [isFo, 'Créditos Forum', F.P], pfoM: [isFo, 'Créditos Forum MA', PM], pfoA: [isFo, 'Créditos Forum AA', PA] };
+      sortTable($('fiTbl'), 'fi', cols, rowsF, TF, { k: 'uu', asc: false }, { onSort: renderFi, ddK: new Set(Object.keys(FL)),
         dd: (r, cc, isT) => { const S = new Set(isT ? F.sucs.map(o => o.id) : [r.id]), fl = FL[cc.k];
-          const L = MODEL.sales.filter(x => !x.src && x.x && S.has(x.s) && kk(x) >= F.P.a && kk(x) <= F.P.b && fl[0](x.x));
-          return { L, t: `${esc(isT ? 'Total' : r.id)} · ${fl[1]} · ${perLabel(F.P)} · ${fInt(L.reduce((t, x) => t + x.g, 0))} UU` }; } }); }
+          const L = MODEL.sales.filter(x => !x.src && x.x && S.has(x.s) && fl[2].in(kk(x)) && fl[0](x.x));
+          return { L, t: `${esc(isT ? 'Total' : r.id)} · ${fl[1]} · ${perLabel(fl[2])} · ${fInt(L.reduce((t, x) => t + x.g, 0))} UU` }; } });
+      const nt = $('fiTbl').closest('.panel').querySelector('.panel-h .note'); if (nt) nt.textContent = `Crédito = UU facturada con financiera (neta de NC) · MA = ${perLabel(PM)} y AA = ${perLabel(PA)} (misma fecha) · faltan = ${nf0.format(FI_META * 100)} % de las UU (PNT Forum del plan comercial) − créditos Forum · % Forum = créditos Forum ÷ créditos · clic en un número para ver el detalle`; }
     renderFiForum();
     try { renderFiPen(); } catch (e) { console.error(e); }
   }
