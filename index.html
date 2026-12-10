@@ -11224,15 +11224,19 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     panel.hidden = false;
     const by = {}; for (const o of V) (by[o.s] || (by[o.s] = [])).push(o);
     const f1 = v => v == null ? '—' : nf1.format(v);
-    const mkRow = (la, laP, tS, tZ, pm) => ({ pm, la, laP, tS, tZ, eS: tS != null ? la * tS : null, eSP: tS != null ? laP * tS : null, eZ: tZ != null ? la * tZ : null, eZP: tZ != null ? laP * tZ : null });
+    const tcE = pm => pm && pm.la ? pm.vd / pm.la : null;
+    const mkRow = (la, laP, tS, tZ, pm, eE, eEP) => { const tE = tcE(pm); return { pm, la, laP, tS, tZ, eE: eE !== undefined ? eE : tE != null ? la * tE : null, eEP: eEP !== undefined ? eEP : tE != null ? laP * tE : null,
+      eS: tS != null ? la * tS : null, eSP: tS != null ? laP * tS : null, eZ: tZ != null ? la * tZ : null, eZP: tZ != null ? laP * tZ : null }; };
     const tcMA = pm => !pm || !pm.la ? '<span class="muted">—</span>' : `<b style="color:${pm.vd > 0 ? 'inherit' : 'var(--bad)'}">${fPct(pm.vd / pm.la)}</b> <span class="muted" style="font-size:11px">${fInt(pm.vd)}/${fInt(pm.la)}</span>`;
     const cells = (r, b) => `<td class="num">${tcMA(r.pm)}</td><td class="num">${b ? '<b>' : ''}${fInt(r.la)}${b ? '</b>' : ''}</td>${part ? `<td class="num">${fInt(r.laP)}</td>` : ''}<td class="num" style="color:var(--bad)"><b>0</b></td>` +
+      `<td class="num"><b>${f1(r.eE)}</b></td>${part ? `<td class="num">${f1(r.eEP)}</td>` : ''}` +
       `<td class="num">${fPct(r.tS) || '—'}</td><td class="num"><b>${f1(r.eS)}</b></td>${part ? `<td class="num">${f1(r.eSP)}</td>` : ''}` +
       `<td class="num">${fPct(r.tZ) || '—'}</td><td class="num"><b>${f1(r.eZ)}</b></td>${part ? `<td class="num">${f1(r.eZP)}</td>` : ''}`;
     const sucs = Object.keys(by).map(s => { const so = SM[s], tS = so.cur.tc, tZ = tcZ(so.zona), L = by[s];
       const la = L.reduce((t, o) => t + o.cur.la, 0), laP = L.reduce((t, o) => t + (o.cur.laP || o.cur.la), 0);
       const pm = { la: L.reduce((t, o) => t + ((o.pm && o.pm.la) || 0), 0), vd: L.reduce((t, o) => t + ((o.pm && o.pm.vd) || 0), 0) };
-      return { s, zona: so.zona, n: L.length, L, ...mkRow(la, laP, tS, tZ, pm) }; }).sort((a, b) => (b.eS || 0) - (a.eS || 0));
+      const eL = L.filter(o => tcE(o.pm) != null), eE = eL.length ? eL.reduce((t, o) => t + o.cur.la * tcE(o.pm), 0) : null, eEP = eL.length ? eL.reduce((t, o) => t + (o.cur.laP || o.cur.la) * tcE(o.pm), 0) : null;   /* suma de cada ejecutivo con su propia TC */
+      return { s, zona: so.zona, n: L.length, L, ...mkRow(la, laP, tS, tZ, pm, eE, eEP) }; }).sort((a, b) => (b.eS || 0) - (a.eS || 0));
     if (LDZ_ALL) { sucs.forEach(x => LDZ_OPEN.add(x.s)); LDZ_ALL = false; }
     let body = '';
     for (const x of sucs) { const op = LDZ_OPEN.has(x.s);
@@ -11241,14 +11245,15 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     const sum = k => sucs.reduce((t, x) => t + (x[k] || 0), 0);
     const pmT = { la: sucs.reduce((t, x) => t + x.pm.la, 0), vd: sucs.reduce((t, x) => t + x.pm.vd, 0) };
     body += `<tr class="tot"><td style="text-align:left"><b>Total</b> <span class="muted" style="font-size:11px">${V.length} ejecutivos</span></td><td class="num">${tcMA(pmT)}</td><td class="num"><b>${fInt(sum('la'))}</b></td>${part ? `<td class="num">${fInt(sum('laP'))}</td>` : ''}<td class="num" style="color:var(--bad)"><b>0</b></td>` +
-      `<td></td><td class="num"><b>${f1(sum('eS'))}</b></td>${part ? `<td class="num"><b>${f1(sum('eSP'))}</b></td>` : ''}<td></td><td class="num"><b>${f1(sum('eZ'))}</b></td>${part ? `<td class="num"><b>${f1(sum('eZP'))}</b></td>` : ''}</tr>`;
+      `<td class="num"><b>${f1(sum('eE'))}</b></td>${part ? `<td class="num"><b>${f1(sum('eEP'))}</b></td>` : ''}<td></td><td class="num"><b>${f1(sum('eS'))}</b></td>${part ? `<td class="num"><b>${f1(sum('eSP'))}</b></td>` : ''}<td></td><td class="num"><b>${f1(sum('eZ'))}</b></td>${part ? `<td class="num"><b>${f1(sum('eZP'))}</b></td>` : ''}</tr>`;
     $('ldzTbl').innerHTML = `<thead><tr><th style="text-align:left">Sucursal · ejecutivo</th><th title="Tasa de cierre del ejecutivo al cierre del mes anterior: venta digital ÷ leads asignados (venta / leads)">TC ${MES3[P.pm.m - 1]} (cierre)</th><th>Leads asignados</th>${part ? '<th>Leads proy. cierre</th>' : ''}<th>Venta digital</th>` +
+      `<th title="Leads asignados × TC del propio ejecutivo en ${MES3[P.pm.m - 1]} cerrado">Ventas con TC propio ${MES3[P.pm.m - 1]}${part ? ' (a hoy)' : ''}</th>${part ? `<th title="Leads proyectados al cierre × TC del propio ejecutivo en ${MES3[P.pm.m - 1]} cerrado">Ventas con TC propio ${MES3[P.pm.m - 1]} (cierre)</th>` : ''}` +
       `<th title="Venta digital ÷ leads asignados de toda la sucursal">TC sucursal</th><th title="Leads asignados × TC de la sucursal">Ventas con TC sucursal${part ? ' (a hoy)' : ''}</th>${part ? '<th title="Leads proyectados al cierre × TC de la sucursal">Ventas con TC sucursal (cierre)</th>' : ''}` +
       `<th title="Venta digital ÷ leads asignados de todas las sucursales de la zona">TC zona</th><th title="Leads asignados × TC de la zona">Ventas con TC zona${part ? ' (a hoy)' : ''}</th>${part ? '<th title="Leads proyectados al cierre × TC de la zona">Ventas con TC zona (cierre)</th>' : ''}</tr></thead><tbody>${body}</tbody>`;
     $('ldzTbl').onclick = e => { const tr = e.target.closest('tr[data-s]'); if (!tr) return; const k = tr.dataset.s; LDZ_OPEN.has(k) ? LDZ_OPEN.delete(k) : LDZ_OPEN.add(k); renderLdsZero(G); };
     $('ldzExp').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.g === 'open') sucs.forEach(x => LDZ_OPEN.add(x.s)); else LDZ_OPEN.clear(); renderLdsZero(G); };
     $('ldzTitle').textContent = `Ejecutivos con 0 venta digital · ${MESES[P.cur.m - 1]} ${P.cur.y}`;
-    $('ldzNote').textContent = `Ejecutivos con leads asignados y sin venta digital en el mes${part ? ` (al ${P.cur.corte}; cierre = leads proyectados con el avance de días hábiles)` : ''} · ventas que tendrían si cerraran como su sucursal o como su zona${nJ.length ? ` · sin jefes de sucursal (${nJ.map(o => o.v).join(', ')})` : ''}`;
+    $('ldzNote').textContent = `Ejecutivos con leads asignados y sin venta digital en el mes${part ? ` (al ${P.cur.corte}; cierre = leads proyectados con el avance de días hábiles)` : ''} · ventas que tendrían si cerraran con su propia TC del mes anterior cerrado, como su sucursal o como su zona${nJ.length ? ` · sin jefes de sucursal (${nJ.map(o => o.v).join(', ')})` : ''}`;
   }
   // ---------- Tiempo de maduración de los leads (Manuel 17-11) ----------
   let ldmPer = 'mes', ldmSel = null;
