@@ -8560,6 +8560,9 @@ const CORE = (() => {
     const E = X.evo.filter(e => e.ym <= X.ref);
     const lg = ks => ks.map(k => `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${NX_COL[k]}" stroke-width="2.5"/></svg>${esc(nm(k))}</span>`).join('');
     if (NX_SUB === 'shr') {
+      const yRf = Math.floor(X.ref / 100), mRf = X.ref % 100, YMY = yr => Array.from({ length: mRf }, (_, i) => yr * 100 + i + 1);
+      const ytdOf = (ks, yr) => { let u = 0, m = 0, ok = true; for (const ym of YMY(yr)) { const e = X.evo.find(x => x.ym === ym); if (!e) { ok = false; continue; } for (const k of ks) { u += (e[k] && e[k].uu) || 0; if (!e[k] || e[k].mkt == null) ok = false; else m += e[k].mkt; } } return { u, m: ok ? m : null, s: ok && m ? u / m : null }; };
+      const ytdLbl = yr => `YTD ${yr}`, ytdTit = yr => `ene–${MES3[mRf - 1]} ${yr}`;
       $('nxShrLeg').innerHTML = lg(RK);
       lineChart($('nxShrChart'), E.slice(-24), RK.map(k => ({ get: e => e[k].s, col: NX_COL[k] })), e => `<div class="h">${MESES[e.m - 1]} ${e.y}${RV[e.ym] && !(N.mer && e.ym in N.mer && !RV[e.ym]) ? '' : ''}</div>` + RK.map(k => `<div class="r"><span style="color:${NX_COL[k]}">${esc(nm(k))}</span><b class="num">${fP(e[k].s)} ${sm(fInt(e[k].uu) + ' / ' + fInt(e[k].mkt))}</b></div>`).join(''), X.ref);
       { const ZD = [['LON', 'Longitudinal', ['MAULE', 'NUBLE', 'LA'], '#0d9488'], ['CCP', 'Concepción', ['BIO'], '#2563eb'], ['RAN', "Rancagua (O'Higgins)", ['OH'], '#7f7f7f']]
@@ -8579,7 +8582,7 @@ const CORE = (() => {
         // 1) barras apiladas UU por región + línea share total en la región + línea share total en la marca
         $('nxShrT').textContent = 'UU por región · share en la región y share en la marca';
         $('nxShrLeg').innerHTML = RK.map(k => `<span><i style="background:${NX_COL[k]}"></i>UU ${esc(nm(k))}</span>`).join('') + `<span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#1e293b" stroke-width="2.5"/><circle cx="13" cy="6" r="3.5" fill="#1e293b"/></svg>Share total en la región</span><span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#db2777" stroke-width="2.5" stroke-dasharray="6 4"/><rect x="9.5" y="2.5" width="7" height="7" fill="#db2777"/></svg>Share total en la marca (${one ? esc(one) : 'nuestras marcas'}; meses RVM)</span>`;
-        { const box = $('nxShrChart'), W = Math.max(box.clientWidth || 900, 360), H = 380, mg = { t: 16, r: 16, b: 34, l: 46 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih, gw = iw / EM.length, Xc = i => mg.l + gw * i + gw / 2;
+        { const box = $('nxShrChart'), W = Math.max(box.clientWidth || 900, 360), H = 380, mg = { t: 16, r: 16, b: 34, l: 46 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih, gw = iw / (EM.length + 2.4), Xc = i => mg.l + gw * i + gw / 2;
           const T = EM.map(tot), TB = EM.map(e => shB(RK, e.ym)), barTop = mg.t + ih * 0.46, mxU = Math.max(1, ...EM.map(e => RK.reduce((t, k) => t + (e[k].uu || 0), 0))) * 1.08, yU = v => base - v / mxU * (base - barTop);
           const sv = T.filter(Boolean).map(o => o.s); let lo = Math.min(...sv), hi = Math.max(...sv); if (!isFinite(lo)) { lo = 0; hi = 0.01; } if (hi - lo < 0.002) { lo -= 0.001; hi += 0.001; } const pd = (hi - lo) * 0.15; lo = Math.max(0, lo - pd); hi += pd;
           const lT = mg.t + ih * 0.2 + 14, lB = barTop - 24, yS = v => lB - (v - lo) / (hi - lo) * (lB - lT);
@@ -8597,18 +8600,39 @@ const CORE = (() => {
           const QB = TB.map((o, i) => o ? [Xc(i), yB(o.s), o.s] : null).filter(Boolean);
           if (QB.length > 1) s += `<path d="${smoothPath(QB.map(q => [q[0], q[1]]))}" fill="none" stroke="#db2777" stroke-width="2.5" stroke-dasharray="6 4"/>`;
           for (const q of QB) s += `<rect x="${q[0] - 3.5}" y="${q[1] - 3.5}" width="7" height="7" fill="#db2777"/><text x="${q[0]}" y="${q[1] - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#db2777" paint-order="stroke" stroke="var(--surface)" stroke-width="3.5" stroke-linejoin="round">${nf1.format(q[2] * 100)}%</text>`;
+          /* YTD (Manuel 10-12): año anterior y año actual, mismos meses; barras con su propia escala */
+          const YT = [yRf - 1, yRf].map(yr => ({ yr, ...ytdOf(RK, yr) })), mxY = Math.max(1, ...YT.map(o => o.u)), xY = j => mg.l + gw * (EM.length + 0.4 + j) + gw / 2;
+          s += `<line x1="${mg.l + gw * (EM.length + 0.2)}" x2="${mg.l + gw * (EM.length + 0.2)}" y1="${mg.t}" y2="${base}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+          YT.forEach((o, j) => { const bw = Math.min(34, gw * 0.62), hh = (base - barTop) * 0.92 * o.u / mxY, cx = xY(j);
+            s += `<rect x="${cx - bw / 2}" y="${base - hh}" width="${bw}" height="${hh}" fill="${j ? 'var(--s-meta)' : '#a3adb8'}"/><text x="${cx}" y="${base - hh - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${fInt(o.u)}</text>`;
+            s += `<text x="${cx}" y="${base + 14}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">YTD</text><text x="${cx}" y="${base + 27}" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">${o.yr}</text>`;
+            if (o.s != null) { const yy = Math.max(lT, Math.min(lB, yS(o.s))); s += `<circle cx="${cx}" cy="${yy}" r="5" fill="#1e293b"/><text x="${cx}" y="${yy - 9}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b" paint-order="stroke" stroke="var(--surface)" stroke-width="3.5" stroke-linejoin="round">${nf1.format(o.s * 100)}%</text>`; }
+            s += `<rect x="${cx - gw / 2}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hitY" data-j="${j}"/>`; });
+          if (YT[0].s != null && YT[1].s != null) { const d = YT[1].s - YT[0].s; s += `<text x="${(xY(0) + xY(1)) / 2}" y="${mg.t + 12}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${d >= 0 ? 'var(--good)' : 'var(--bad)'}">${d >= 0 ? '+' : ''}${nf1.format(d * 100)} pp share</text>`; }
           EM.forEach((e, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
           box.innerHTML = s + '</svg>';
+          setTimeout(() => box.querySelectorAll('.hitY').forEach(el => { const o = YT[+el.dataset.j], o0 = YT[0]; el.onmousemove = ev => tipAt(ev, `<div class="h">${ytdLbl(o.yr)} · ${ytdTit(o.yr)}</div><div class="r"><span>UU</span><b class="num">${fInt(o.u)}</b></div><div class="r"><span>Mercado de la región</span><b class="num">${o.m == null ? '—' : fInt(o.m)}</b></div><div class="r"><span>Share total en la región</span><b class="num">${fP(o.s)}</b></div>` + (o.yr === yRf ? `<div class="r"><span>vs ${ytdLbl(yRf - 1)}</span><b class="num">${o0.u ? fSignedPct(o.u / o0.u - 1) + ' UU' : '—'} · ${o.s != null && o0.s != null ? (o.s - o0.s >= 0 ? '+' : '') + nf1.format((o.s - o0.s) * 100) + ' pp' : '—'}</b></div>` : '')); el.onmouseleave = () => tipOff(); }), 0);
           box.querySelectorAll('.hit').forEach(el => { const e = EM[+el.dataset.i], o = T[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${MESES[e.m - 1]} ${e.y}</div>` + RK.map(k => `<div class="r"><span style="color:${NX_COL[k]}">${esc(nm(k))}</span><b class="num">${fInt(e[k].uu)} UU · ${fP(e[k].s)}</b></div>`).join('') + `<div class="r"><span><b>Total · share en la región</b></span><b class="num">${o ? fInt(o.u) + ' / ' + fInt(o.m) + ' · ' + fP(o.s) : '—'}</b></div>` + (() => { const b = TB[+el.dataset.i]; return `<div class="r"><span style="color:#db2777"><b>Share en la marca</b></span><b class="num">${b ? fInt(b.u) + ' / ' + fInt(b.m) + ' · ' + fP(b.s) : 'sin RVM'}</b></div>`; })()); el.onmouseleave = tipOff; }); }
         // 2) (Manuel 07-12) sin gráfico aparte de share en la marca: va como línea en el gráfico 1
         { const hz = $('nxZonLeg').previousElementSibling; if (hz) hz.style.display = 'none'; $('nxZonLeg').style.display = 'none'; $('nxZonChart').closest('.chart-box').style.display = 'none'; }
       }
       const M13 = E.slice(-13), dk = NX_DD.shr;
       let body = '';
-      const YMs = M13.map(e => e.ym), CS = M13.length + 1, S = '\u00a7';
+      const YMs = M13.map(e => e.ym), CS = M13.length + 4, S = '\u00a7';
+      const ytdMer = (rks, yr, ttl) => { const L = YMY(yr).map(ym => { const e = X.evo.find(x => x.ym === ym); return [ym, e ? rks.reduce((t, k) => t + ((e[k] && e[k].mkt) || 0), 0) : null]; }), t = L.reduce((a, q) => a + (q[1] || 0), 0);
+        return `<div style="padding:6px 4px 10px"><div style="font-size:12px;font-weight:700;padding-bottom:4px">${ttl} · mercado ${fInt(t)} inscripciones</div><table class="gdT" style="width:auto;min-width:260px"><thead><tr><th>Mes</th><th>Inscripciones</th></tr></thead><tbody>${L.map(q => `<tr><td>${ymL2(q[0])}</td><td class="r">${q[1] == null ? '—' : fInt(q[1])}</td></tr>`).join('')}</tbody></table><div class="muted" style="font-size:11px;padding-top:4px">Para marcas y comunas, clic en el mercado de cada mes (meses RVM)</div></div>`; };
+      const ytdVar = (a, b) => `<td class="num" style="border-left:1px solid var(--line)">${a.s != null && b.s != null ? `<b class="${signCls(a.s - b.s)}">${a.s - b.s >= 0 ? '+' : ''}${nf1.format((a.s - b.s) * 100)} pp</b>` : '—'}<br>${b.u ? sm(`<span class="${signCls(a.u - b.u)}">${fSignedPct(a.u / b.u - 1)} UU</span>`) : sm('—')}</td>`;
+      const ytdReg = k => { const ks = k === 'TOT' ? RK : [k], A = ytdOf(ks, yRf - 1), B = ytdOf(ks, yRf);
+        return [A, B].map((o, j) => `<td class="num" style="${j ? '' : 'border-left:2px solid var(--line);'}background:var(--surface-2)"><b>${fP(o.s)}</b><br>${ddCell('shr', `u|${k}|Y${o === A ? yRf - 1 : yRf}`, sm(fInt(o.u)))} ${sm('/')} ${ddCell('shr', `m|${k}|Y${o === A ? yRf - 1 : yRf}`, sm(o.m == null ? '—' : fInt(o.m)))}</td>`).join('') + ytdVar(B, A); };
+      const ytdSuc = (k, c, b) => { const ks = k === 'TOT' ? RK : [k], o = [yRf - 1, yRf].map(yr => { const u = vOf(k, YMY(yr), b).filter(v => v.con === c).reduce((t, v) => t + v.uu, 0), m = ytdOf(ks, yr).m; return { u, m, s: m ? u / m : null }; });
+        return o.map((q, j) => `<td class="num" style="${j ? '' : 'border-left:2px solid var(--line);'}background:var(--surface-2)">${q.u ? ddCell('shr', ['x', b ? 'bcY' : 'cY', k, b || '', c, [yRf - 1, yRf][j]].join(S), `<b>${fInt(q.u)}</b>`) : sm('—')}${q.u && q.s != null && !b ? '<br>' + sm(fP(q.s)) : ''}</td>`).join('') + `<td class="num" style="border-left:1px solid var(--line)">${o[0].u ? sm(`<span class="${signCls(o[1].u - o[0].u)}">${fSignedPct(o[1].u / o[0].u - 1)}</span>`) : sm('—')}</td>`; };
+      const ytdBr = (k, b) => { const o = [yRf - 1, yRf].map(yr => vOf(k, YMY(yr), b).reduce((t, v) => t + v.uu, 0));
+        return o.map((u, j) => `<td class="num" style="${j ? '' : 'border-left:2px solid var(--line);'}background:var(--surface-2)">${u ? ddCell('shr', ['x', 'bY', k, b, '', [yRf - 1, yRf][j]].join(S), `<b>${fInt(u)}</b>`) : sm('—')}</td>`).join('') + `<td class="num" style="border-left:1px solid var(--line)">${o[0] ? sm(`<span class="${signCls(o[1] - o[0])}">${fSignedPct(o[1] / o[0] - 1)}</span>`) : sm('—')}</td>`; };
       const tg = (key, lvl, lbl) => `<span data-nxo="${esc(key)}" style="cursor:pointer;display:inline-block;padding-left:${lvl * 16}px"><span style="display:inline-block;width:14px">${NX_OPEN.has(key) ? '▾' : '▸'}</span>${lbl}</span>`;
       const bm = (k, b, ym) => { const R = RV[ym]; if (!R || !R.rb) return null; return (k === 'TOT' ? RK : [k]).reduce((t, r) => t + ((R.rb[r] || {})[b] || 0), 0); };
       const detX = key => { if (dk !== key) return ''; const q = key.split(S), ym = +q[q.length - 1], k = q[2]; let L, t;
+        if (/Y$/.test(q[1])) { const yms = YMY(ym), b = q[3] || null, c = q[4] || null; L = vOf(k, yms, b).filter(v => !c || v.con === c);
+          return `<tr class="kid"><td colspan="${CS}" style="text-align:left;white-space:normal">${ventasDet(L, `${c ? c + ' · ' : ''}${b ? b + ' · ' : ''}${nm(k)} · ${ytdLbl(ym)} (${ytdTit(ym)}) · facturas`)}</td></tr>`; }
         if (q[1] === 'b') { L = vOf(k, [ym], q[3]); t = `${nm(k)} · ${q[3]} · ${ymL2(ym)} · facturas`; }
         else if (q[1] === 'c') { L = vOf(k, [ym]).filter(v => v.con === q[3]); t = `${q[3]} · ${ymL2(ym)} · facturas`; }
         else { L = vOf(k, [ym], q[3]).filter(v => v.con === q[4]); t = `${q[4]} · ${q[3]} · ${ymL2(ym)} · facturas`; }
@@ -8628,8 +8652,10 @@ const CORE = (() => {
           `<div class="legend" style="padding:4px 0"><span><i style="background:var(--s-proy)"></i>UU facturadas</span><span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#ea580c" stroke-width="2.5"/><circle cx="13" cy="6" r="3.5" fill="#ea580c"/></svg>Share en la región</span><span><svg width="26" height="12"><line x1="0" y1="6" x2="26" y2="6" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="6 4"/><rect x="9.5" y="2.5" width="7" height="7" fill="#7c3aed"/></svg>Share en la marca (${esc(bs.join(', '))}; meses RVM)</span></div>` +
           `<div id="nxsc${SCD.length - 1}"></div></div></td></tr>`; };
       for (const k of keys) {
-        body += `<tr class="${k === 'TOT' ? 'tot' : 'l2'}"><td style="text-align:left"><b>${tg('r' + S + k, 0, esc(nm(k)))}</b></td>` + M13.map(e => { const o = e[k]; return `<td class="num"><b>${fP(o.s)}</b><br>${ddCell('shr', `u|${k}|${e.ym}`, sm(fInt(o.uu)))} ${sm('/')} ${ddCell('shr', `m|${k}|${e.ym}`, sm(fInt(o.mkt)))}</td>`; }).join('') + '</tr>';
-        if (dk && !dk.includes(S)) { const [t, kk, ym] = dk.split('|'); if (kk === k) { const y = +ym, rks = k === 'TOT' ? RK : [k];
+        body += `<tr class="${k === 'TOT' ? 'tot' : 'l2'}"><td style="text-align:left"><b>${tg('r' + S + k, 0, esc(nm(k)))}</b></td>` + M13.map(e => { const o = e[k]; return `<td class="num"><b>${fP(o.s)}</b><br>${ddCell('shr', `u|${k}|${e.ym}`, sm(fInt(o.uu)))} ${sm('/')} ${ddCell('shr', `m|${k}|${e.ym}`, sm(fInt(o.mkt)))}</td>`; }).join('') + ytdReg(k) + '</tr>';
+        if (dk && !dk.includes(S) && /\|Y\d+$/.test(dk)) { const [t, kk, ym] = dk.split('|'); if (kk === k) { const yr = +ym.slice(1), rks = k === 'TOT' ? RK : [k];
+          body += `<tr class="kid"><td colspan="${CS}" style="text-align:left;white-space:normal">${t === 'u' ? ventasDet(vOf(k, YMY(yr)), `${nm(k)} · ${ytdLbl(yr)} (${ytdTit(yr)}) · facturas`) : ytdMer(rks, yr, `${nm(k)} · ${ytdLbl(yr)} (${ytdTit(yr)}) · mercado`)}</td></tr>`; } }
+        else if (dk && !dk.includes(S)) { const [t, kk, ym] = dk.split('|'); if (kk === k) { const y = +ym, rks = k === 'TOT' ? RK : [k];
           body += `<tr class="kid"><td colspan="${CS}" style="text-align:left;white-space:normal">${t === 'u' ? ventasDet(vOf(k, [y]), `${nm(k)} · ${ymL2(y)} · facturas`) : merDet(rks, y, `${nm(k)} · ${ymL2(y)} · mercado`)}</td></tr>`; } }
         if (!NX_OPEN.has('r' + S + k)) continue;
         const VR = vOf(k, YMs);
@@ -8638,7 +8664,7 @@ const CORE = (() => {
         body += sub(`Sucursales de ${esc(nm(k))} · nuestras UU (share sobre el mercado de la región) · clic en una sucursal para ver su gráfico`);
         for (const c of Object.keys(byS).sort((x, y) => sumO(byS[y]) - sumO(byS[x]) || x.localeCompare(y))) {
           const gk = 'g' + S + k + S + S + c;
-          body += `<tr class="l2 kid"><td style="text-align:left">${tg(gk, 1, esc(c))}</td>` + M13.map(e => { const u = byS[c][e.ym] || 0, m = e[k].mkt; return `<td class="num">${u ? ddCell('shr', ['x', 'c', k, c, e.ym].join(S), `<b>${fInt(u)}</b>`) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + '</tr>';
+          body += `<tr class="l2 kid"><td style="text-align:left">${tg(gk, 1, esc(c))}</td>` + M13.map(e => { const u = byS[c][e.ym] || 0, m = e[k].mkt; return `<td class="num">${u ? ddCell('shr', ['x', 'c', k, c, e.ym].join(S), `<b>${fInt(u)}</b>`) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + ytdSuc(k, c, null) + '</tr>';
           if (dk && dk.startsWith(['x', 'c', k, c, ''].join(S))) body += detX(dk);
           if (NX_OPEN.has(gk)) body += scRow(k, c, null, VR); }
         // marcas de la región: nuestras UU por mes; share en la marca (UU ÷ inscripciones de la marca en la región) en los meses RVM
@@ -8647,17 +8673,17 @@ const CORE = (() => {
         body += sub(`Marcas de ${esc(nm(k))} · nuestras UU / inscripciones de la marca en la región (share en la marca; inscripciones solo en meses RVM) · clic en una marca para ver sus sucursales`);
         for (const b of BB) {
           body += `<tr class="l2 kid"><td style="text-align:left">${tg('b' + S + k + S + b, 1, esc(b))}</td>` + M13.map(e => { const u = (byB[b] || {})[e.ym] || 0, m = bm(k, b, e.ym), key = ['x', 'b', k, b, e.ym].join(S);
-            return `<td class="num">${m ? `<b>${fP(u / m)}</b><br>` : ''}${u ? ddCell('shr', key, m ? sm(fInt(u)) : `<b>${fInt(u)}</b>`) : (m ? sm('0') : sm('—'))}${m ? ` ${sm('/ ' + fInt(m))}` : ''}</td>`; }).join('') + '</tr>';
+            return `<td class="num">${m ? `<b>${fP(u / m)}</b><br>` : ''}${u ? ddCell('shr', key, m ? sm(fInt(u)) : `<b>${fInt(u)}</b>`) : (m ? sm('0') : sm('—'))}${m ? ` ${sm('/ ' + fInt(m))}` : ''}</td>`; }).join('') + ytdBr(k, b) + '</tr>';
           if (dk && dk.startsWith(['x', 'b', k, b, ''].join(S))) body += detX(dk);
           if (NX_OPEN.has('b' + S + k + S + b)) { const byC = {}; for (const v of VR) if (v.marca === b) { const q = byC[v.con] || (byC[v.con] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
             for (const c of Object.keys(byC).sort((x, y) => sumO(byC[y]) - sumO(byC[x]))) {
               const gk = 'g' + S + k + S + b + S + c;
-              body += `<tr class="l2 kid"><td style="text-align:left;font-size:12px">${tg(gk, 2, esc(c))}</td>` + M13.map(e => { const u = byC[c][e.ym] || 0, m = bm(k, b, e.ym); return `<td class="num">${u ? ddCell('shr', ['x', 'bc', k, b, c, e.ym].join(S), fInt(u)) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + '</tr>';
+              body += `<tr class="l2 kid"><td style="text-align:left;font-size:12px">${tg(gk, 2, esc(c))}</td>` + M13.map(e => { const u = byC[c][e.ym] || 0, m = bm(k, b, e.ym); return `<td class="num">${u ? ddCell('shr', ['x', 'bc', k, b, c, e.ym].join(S), fInt(u)) : sm('—')}${u && m ? '<br>' + sm(fP(u / m)) : ''}</td>`; }).join('') + ytdSuc(k, c, b) + '</tr>';
               if (dk && dk.startsWith(['x', 'bc', k, b, c, ''].join(S))) body += detX(dk);
               if (NX_OPEN.has(gk)) body += scRow(k, c, b, VR); } }
         }
       }
-      $('nxShrTbl').innerHTML = `<thead><tr><th style="text-align:left">Región · clic para ver marcas y sucursales</th>${M13.map(e => `<th>${MES3[e.m - 1]} ${String(e.y).slice(2)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>`;
+      $('nxShrTbl').innerHTML = `<thead><tr><th style="text-align:left">Región · clic para ver marcas y sucursales</th>${M13.map(e => `<th>${MES3[e.m - 1]} ${String(e.y).slice(2)}</th>`).join('')}<th style="border-left:2px solid var(--line)" title="${ytdTit(yRf - 1)}">YTD ${yRf - 1}</th><th title="${ytdTit(yRf)}">YTD ${yRf}</th><th style="border-left:1px solid var(--line)" title="YTD ${yRf} vs YTD ${yRf - 1}: share en pp y UU en %">Var. YTD</th></tr></thead><tbody>${body}</tbody>`;
       ddBind('shr', $('nxShrTbl'));
       for (const g of SCD) { const box = $(g.id); if (!box) continue; const P = g.pts, W = Math.max(box.clientWidth || 900, 360), H = 300, mg = { t: 16, r: 60, b: 34, l: 44 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
         const gw = iw / P.length, Xc = i => mg.l + gw * i + gw / 2, barTop = mg.t + ih * 0.42, mxU = Math.max(1, ...P.map(o => o.u)) * 1.1, yU = v => base - v / mxU * (base - barTop);
