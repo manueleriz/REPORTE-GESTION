@@ -6700,7 +6700,7 @@ const CORE = (() => {
     /* Manuel 10-12: Abiertos como grupo con Centralización, Validación y TTL Abiertos debajo */
     const R2 = 'rowspan="2"';
     const r1 = `<th data-si="-1" ${R2} style="cursor:pointer" title="Clic para ordenar">${first}${resInd(t, -1)}</th>` + labels.map((l, i) => i === ia ? `<th colspan="3" style="height:22px;border-bottom:1px solid var(--line);padding-bottom:2px;text-align:center">Abiertos</th>` : i === ia + 1 || i === ia + 2 ? '' : `<th data-si="${i}" ${R2} style="cursor:pointer" title="Clic para ordenar">${l}${resInd(t, i)}</th>`).join('');
-    const sub = i => `<th data-si="${i}" style="cursor:pointer;top:27px;text-align:right;min-width:0" title="Clic para ordenar">${labels[i]}${resInd(t, i)}</th>`;
+    const sub = i => `<th data-si="${i}" style="cursor:pointer;top:27px;text-align:center;min-width:0" title="Clic para ordenar">${labels[i]}${resInd(t, i)}</th>`;
     return `<thead><tr>${r1}</tr><tr>${sub(ia)}${sub(ia + 1)}${sub(ia + 2)}</tr></thead>`; };
   const resSortClick = (t, e) => { const th = e.target.closest('th[data-si]'); if (!th) return false; const i = +th.dataset.si;
     RES_SORT = RES_SORT && RES_SORT.t === t && RES_SORT.i === i ? (RES_SORT.asc === (i < 0) ? { t, i, asc: !RES_SORT.asc } : null) : { t, i, asc: i < 0 }; renderTable(); return true; };
