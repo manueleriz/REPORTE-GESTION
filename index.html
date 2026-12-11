@@ -1017,6 +1017,13 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
             <div class="tbl-wrap"><table id="gldDg2" class="stbl"></table></div>
           </div>
         </div>
+        <div class="panel dgp">
+          <div class="panel-h"><h2>Leads por estado de gestión · cuadro 3</h2><span class="note" id="gldDg3Note"></span></div>
+          <div style="padding:8px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Etapa del lead:</span><div class="seg" id="gldDg3Et" style="flex-wrap:wrap"></div></div>
+          <div style="padding:8px 14px 0"><div class="seg" id="gldDg3Seg"></div></div>
+          <div class="dgsuc" style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Sucursales (clic para sumar o quitar):</span><div class="seg" id="gldDg3Suc" style="flex-wrap:wrap"></div></div>
+          <div class="tbl-wrap"><table id="gldDg3" class="stbl"></table></div>
+        </div>
         <div class="panel">
           <div class="panel-h"><h2>Por sucursal</h2><span class="note">Clic en una sucursal para ver sus responsables</span><div class="spacer" style="flex:1"></div>
             <button class="btn" id="gldSinCot" title="Leads válidos (RUT válido, sin repetidos) creados hasta la fecha de las cotizaciones Forum que no tienen cotización Forum en el mes">⬇ Leads válidos sin cotizar</button>
@@ -12403,8 +12410,8 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
   }
   // ---- cuadros por estado de gestión del lead (columna "Detalle Gestión"): sucursal → vendedores, con segmentador de estados ----
   const DG_COL = { 'Gestionado': 'var(--good)', 'Pendiente': 'var(--warn)', 'Atrasado': 'var(--bad)', 'Sin Gestión': 'var(--ag-8)', 'Descartado': 'var(--ink-3)', 'Sin dato': 'var(--ink-3)' };
-  const gldDg = { 1: { sel: null, def: ['Atrasado', 'Sin Gestión'], open: new Set(), suc: new Set() }, 2: { sel: null, def: ['Gestionado'], open: new Set(), suc: new Set() } };   // suc: sucursales elegidas (vacío = todas)
-  [1, 2].forEach(n => {
+  const gldDg = { 1: { sel: null, def: ['Atrasado', 'Sin Gestión'], open: new Set(), suc: new Set() }, 2: { sel: null, def: ['Gestionado'], open: new Set(), suc: new Set() }, 3: { sel: null, def: ['Pendiente'], et: new Set(['Asignado']), open: new Set(), suc: new Set() } };   // suc: sucursales elegidas (vacío = todas)
+  [1, 2, 3].forEach(n => {
     $('gldDg' + n + 'Seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const S = gldDg[n], g = b.dataset.g;
       if (g === '__all') S.sel = new Set(S.states); else S.sel.has(g) ? S.sel.delete(g) : S.sel.add(g); renderGld(); };
     $('gldDg' + n).onclick = e => { const c = e.target.closest('[data-dgc]'); if (c) { e.stopPropagation(); const S = gldDg[n]; S.cell = S.cell === c.dataset.dgc ? null : c.dataset.dgc; renderGld(); return; }
@@ -12414,8 +12421,8 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     const L = G.dgList || [], cnt = {}; L.forEach(r => { cnt[r.dg] = (cnt[r.dg] || 0) + 1; });
     const states = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
     const sm = Object.fromEntries(MODEL.sucursales.map(s => [s.id, s]));
-    [1, 2].forEach(n => {
-      const S = gldDg[n]; S.states = states;
+    [1, 2, 3].forEach(n => {
+      const S = gldDg[n]; S.states = states; const etOk = r => !S.et || !S.et.size || S.et.has(r.et);
       if (!S.sel) S.sel = new Set(S.def.filter(x => cnt[x]).length ? S.def.filter(x => cnt[x]) : states);
       // filtro de sucursales del cuadro (Manuel 19-10)
       const sucAll = [...new Set(L.map(r => r.s))].sort((a, b) => a.localeCompare(b));
@@ -12423,13 +12430,16 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       $('gldDg' + n + 'Suc').innerHTML = `<button data-g="__all" class="${!S.suc.size ? 'on' : ''}">Todas</button>` + sucAll.map(s => `<button data-g="${esc(s)}" class="${S.suc.has(s) ? 'on' : ''}">${esc(s)}</button>`).join('');
       $('gldDg' + n + 'Suc').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
         if (g === '__all') S.suc.clear(); else S.suc.has(g) ? S.suc.delete(g) : S.suc.add(g); renderGldDg(G); };
-      const Ln = S.suc.size ? L.filter(r => S.suc.has(r.s)) : L, cntN = {}; Ln.forEach(r => { cntN[r.dg] = (cntN[r.dg] || 0) + 1; });
+      const Ln = S.suc.size ? L.filter(r => S.suc.has(r.s)) : L, cntN = {}; Ln.forEach(r => { if (etOk(r)) cntN[r.dg] = (cntN[r.dg] || 0) + 1; });
+      if (S.et) { const cE = {}; Ln.forEach(r => { if (S.sel.has(r.dg)) cE[r.et || 'Sin etapa'] = (cE[r.et || 'Sin etapa'] || 0) + 1; }); const ets = [...new Set(L.map(r => r.et || 'Sin etapa'))].sort((a, b) => (cE[b] || 0) - (cE[a] || 0) || a.localeCompare(b));
+        $('gldDg' + n + 'Et').innerHTML = `<button data-g="__all" class="${!S.et.size ? 'on' : ''}">Todas</button>` + ets.map(e => `<button data-g="${esc(e)}" class="${S.et.has(e) ? 'on' : ''}">${esc(e)} <span class="muted">(${fInt(cE[e] || 0)})</span></button>`).join('');
+        $('gldDg' + n + 'Et').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') S.et.clear(); else S.et.has(g) ? S.et.delete(g) : S.et.add(g); renderGldDg(G); }; }
       const dot = st => `<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${DG_COL[st] || 'var(--s-proy)'}"></i>`;
       $('gldDg' + n + 'Seg').innerHTML = `<button data-g="__all">Todos</button>` + states.map(st => `<button data-g="${esc(st)}" class="${S.sel.has(st) ? 'on' : ''}">${dot(st)}${esc(st)} <span class="muted">(${fInt(cntN[st] || 0)})</span></button>`).join('');
       // sucursal → vendedores: leads con los estados elegidos, total asignados y % del total
       const bySuc = {}, ymC = L.reduce((mx, r) => Math.max(mx, r.ym || 0), 0);   // leads del mes más reciente vs meses anteriores
       for (const r of Ln) { const s = bySuc[r.s] || (bySuc[r.s] = { id: r.s, n: 0, nC: 0, nA: 0, tot: 0, v: {} }), v = s.v[r.resp] || (s.v[r.resp] = { n: 0, nC: 0, nA: 0, tot: 0 });
-        s.tot++; v.tot++; if (S.sel.has(r.dg)) { s.n++; v.n++; if (r.ym === ymC) { s.nC++; v.nC++; } else { s.nA++; v.nA++; } } }
+        s.tot++; v.tot++; if (S.sel.has(r.dg) && etOk(r)) { s.n++; v.n++; if (r.ym === ymC) { s.nC++; v.nC++; } else { s.nA++; v.nA++; } } }
       const rows = Object.values(bySuc).sort((a, b) => b.n - a.n || b.tot - a.tot), TN = rows.reduce((t, s) => t + s.n, 0), TT = rows.reduce((t, s) => t + s.tot, 0);
       const TC = rows.reduce((t, s) => t + s.nC, 0), TA = rows.reduce((t, s) => t + s.nA, 0), hasA = rows.some(s => s.nA);
       const mC = ymC ? MESES[ymC % 100 - 1] : 'mes', mA = ymC ? (ymC % 100 === 1 ? MESES[11] : MESES[ymC % 100 - 2]) : 'anterior';
@@ -12438,7 +12448,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       // detalle de los leads de la celda elegida (Manuel 04-12)
       const ncol = hasA ? 6 : 5, fdt = ts => { const d = new Date(ts); return `${d.getUTCDate()}-${d.getUTCMonth() + 1} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
       const detRow = k => { if (!S.cell || S.cell.slice(0, S.cell.lastIndexOf('#')) !== k) return ''; const w = S.cell.slice(S.cell.lastIndexOf('#') + 1);
-        const D = Ln.filter(r => S.sel.has(r.dg) && (w === 'C' ? r.ym === ymC : r.ym !== ymC) && (k === 'T' || (k.startsWith('s:') ? r.s === k.slice(2) : r.s + '|' + r.resp === k.slice(2)))).sort((a, b) => a.s.localeCompare(b.s) || String(a.resp).localeCompare(String(b.resp)) || a.ts - b.ts);
+        const D = Ln.filter(r => S.sel.has(r.dg) && etOk(r) && (w === 'C' ? r.ym === ymC : r.ym !== ymC) && (k === 'T' || (k.startsWith('s:') ? r.s === k.slice(2) : r.s + '|' + r.resp === k.slice(2)))).sort((a, b) => a.s.localeCompare(b.s) || String(a.resp).localeCompare(String(b.resp)) || a.ts - b.ts);
         const now = Date.now();
         const sS = k === 'T', sR = !k.startsWith('v:'), sh = n => { const t = String(n || '').trim().split(/\s+/); return t.length >= 3 ? t[0] + ' ' + t[t.length >= 4 ? 2 : 1] : t.join(' '); };
         const H = ['Creado', ...(sS ? ['Sucursal'] : []), ...(sR ? ['Responsable'] : []), 'Cliente', 'Origen', 'Vehículo', 'Etapa · gestión', 'Act.'];
@@ -12448,7 +12458,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
             `<td>${esc(r.et || '')}<div style="color:${DG_COL[r.dg] || 'inherit'};font-weight:600;font-size:10.5px">${esc(r.dgx || r.dg)}</div></td><td class="r">${fInt(r.act || 0)}</td></tr>`).join('') +
           `</tbody></table></div><div class="muted" style="font-size:11px;padding-top:4px;white-space:normal;contain:inline-size">${fInt(D.length)} leads · ${esc([...S.sel].join(' + '))} · ${w === 'C' ? 'creados en ' + mC : 'creados en ' + mA} · clic de nuevo en el número para cerrar</div></td></tr>`; };
       const pc = (a, b) => b ? fPct(a / b) : '—';
-      const selTxt = ([...S.sel].join(' + ') || 'ningún estado') + (S.suc.size ? ` · ${[...S.suc].join(', ')}` : '');
+      const selTxt = (S.et && S.et.size ? 'Etapa ' + [...S.et].join(' + ') + ' · ' : '') + ([...S.sel].join(' + ') || 'ningún estado') + (S.suc.size ? ` · ${[...S.suc].join(', ')}` : '');
       $('gldDg' + n + 'Note').textContent = `${selTxt} · ${fInt(TN)} de ${fInt(TT)} leads (${pc(TN, TT)})` + (hasA ? ` · ${fInt(TC)} de ${mC} y ${fInt(TA)} de ${mA}` : '');
       $('gldDg' + n).innerHTML = `<thead><tr><th style="text-align:left">Sucursal · clic para ver vendedores</th><th>Leads ${esc(mC)}</th>${hasA ? `<th title="Leads creados en el mes anterior">Leads ${esc(mA)}</th>` : ''}<th>% de la sucursal</th><th>% del total elegido</th><th>Asignados</th></tr></thead><tbody>` +
         rows.map(s => { const open = S.open.has(s.id);
