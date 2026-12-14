@@ -1009,6 +1009,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
             <div style="padding:8px 14px 0"><div class="seg" id="gldDg1Seg"></div></div>
             <div class="dgsuc" style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Sucursales (clic para sumar o quitar):</span><div class="seg" id="gldDg1Suc" style="flex-wrap:wrap"></div></div>
           <div style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px" title="Según el Status Logístico de la patente en la última foto de inventario">UU en taller:</span><div class="seg" id="gldDg1Tal"></div></div>
+          <div style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Mes de creación:</span><div class="seg" id="gldDg1Mes"></div><span class="muted" style="font-size:12px;margin-left:8px">Día (clic para sumar o quitar):</span><div class="seg" id="gldDg1Dia" style="flex-wrap:wrap"></div></div>
             <div class="tbl-wrap"><table id="gldDg1" class="stbl"></table></div>
           </div>
           <div class="panel dgp">
@@ -1016,6 +1017,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
             <div style="padding:8px 14px 0"><div class="seg" id="gldDg2Seg"></div></div>
             <div class="dgsuc" style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Sucursales (clic para sumar o quitar):</span><div class="seg" id="gldDg2Suc" style="flex-wrap:wrap"></div></div>
           <div style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px" title="Según el Status Logístico de la patente en la última foto de inventario">UU en taller:</span><div class="seg" id="gldDg2Tal"></div></div>
+          <div style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Mes de creación:</span><div class="seg" id="gldDg2Mes"></div><span class="muted" style="font-size:12px;margin-left:8px">Día (clic para sumar o quitar):</span><div class="seg" id="gldDg2Dia" style="flex-wrap:wrap"></div></div>
             <div class="tbl-wrap"><table id="gldDg2" class="stbl"></table></div>
           </div>
         </div>
@@ -1025,6 +1027,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
           <div style="padding:8px 14px 0"><div class="seg" id="gldDg3Seg"></div></div>
           <div class="dgsuc" style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Sucursales (clic para sumar o quitar):</span><div class="seg" id="gldDg3Suc" style="flex-wrap:wrap"></div></div>
           <div style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px" title="Según el Status Logístico de la patente en la última foto de inventario">UU en taller:</span><div class="seg" id="gldDg3Tal"></div></div>
+          <div style="padding:6px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Mes de creación:</span><div class="seg" id="gldDg3Mes"></div><span class="muted" style="font-size:12px;margin-left:8px">Día (clic para sumar o quitar):</span><div class="seg" id="gldDg3Dia" style="flex-wrap:wrap"></div></div>
           <div class="tbl-wrap"><table id="gldDg3" class="stbl"></table></div>
         </div>
         <div class="panel">
@@ -12451,7 +12454,17 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       $('gldDg' + n + 'Suc').innerHTML = `<button data-g="__all" class="${!S.suc.size ? 'on' : ''}">Todas</button>` + sucAll.map(s => `<button data-g="${esc(s)}" class="${S.suc.has(s) ? 'on' : ''}">${esc(s)}</button>`).join('');
       $('gldDg' + n + 'Suc').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
         if (g === '__all') S.suc.clear(); else S.suc.has(g) ? S.suc.delete(g) : S.suc.add(g); renderGldDg(G); };
-      const Ls = S.suc.size ? L.filter(r => S.suc.has(r.s)) : L; if (!S.tal) S.tal = 'all';
+      const Ls0 = S.suc.size ? L.filter(r => S.suc.has(r.s)) : L; if (!S.tal) S.tal = 'all';
+      /* gldMesDiaLocal (Manuel 14-12): mes y día de creación dentro del cuadro */
+      if (!S.mes) S.mes = new Set(); if (!S.dia) S.dia = new Set(); const rYm = r => r.y ? r.y * 100 + r.m : r.ym;
+      const yms = [...new Set(Ls0.map(rYm))].filter(Boolean).sort((a, b) => a - b); for (const k of [...S.mes]) if (!yms.includes(k)) S.mes.delete(k);
+      const LsM = S.mes.size ? Ls0.filter(r => S.mes.has(rYm(r))) : Ls0, dys = [...new Set(LsM.map(r => r.d).filter(Boolean))].sort((a, b) => a - b); for (const k of [...S.dia]) if (!dys.includes(k)) S.dia.delete(k);
+      { const bm = $('gldDg' + n + 'Mes'), bd = $('gldDg' + n + 'Dia'), cM = {}, cD = {}; Ls0.forEach(r => { if (S.sel.has(r.dg) && etOk(r)) cM[rYm(r)] = (cM[rYm(r)] || 0) + 1; }); LsM.forEach(r => { if (S.sel.has(r.dg) && etOk(r)) cD[r.d] = (cD[r.d] || 0) + 1; });
+        if (bm) { bm.innerHTML = `<button data-g="__all" class="${!S.mes.size ? 'on' : ''}">Todos</button>` + yms.map(k => `<button data-g="${k}" class="${S.mes.has(k) ? 'on' : ''}">${MESES[k % 100 - 1]} <span class="muted">(${fInt(cM[k] || 0)})</span></button>`).join('');
+          bm.onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') S.mes.clear(); else { const k = +g; S.mes.has(k) ? S.mes.delete(k) : S.mes.add(k); } S.dia.clear(); S.cell = null; renderGldDg(G); }; }
+        if (bd) { bd.innerHTML = dys.length ? `<button data-g="__all" class="${!S.dia.size ? 'on' : ''}">Todos</button>` + dys.map(d => `<button data-g="${d}" class="${S.dia.has(d) ? 'on' : ''}" title="${fInt(cD[d] || 0)} leads">${d}${cD[d] ? '' : ''}</button>`).join('') : '<span class="muted" style="font-size:12px">sin fecha</span>';
+          bd.onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') S.dia.clear(); else { const k = +g; S.dia.has(k) ? S.dia.delete(k) : S.dia.add(k); } S.cell = null; renderGldDg(G); }; } }
+      const Ls = S.dia.size ? LsM.filter(r => S.dia.has(r.d)) : LsM;
       { const tc = { tal: 0, not: 0 }; Ls.forEach(r => { if (S.sel.has(r.dg) && etOk(r)) tc[gldTalK(r.pat) ? 'tal' : 'not']++; }); const tb = $('gldDg' + n + 'Tal');
         if (tb) { tb.innerHTML = [['all', 'Todos'], ['not', `Sin UU en taller (${fInt(tc.not)})`], ['tal', `Solo UU en taller (${fInt(tc.tal)})`]].map(([g, l]) => `<button data-g="${g}" class="${S.tal === g ? 'on' : ''}">${l}</button>`).join('');
           tb.onclick = e => { const b = e.target.closest('button'); if (!b) return; S.tal = b.dataset.g; S.cell = null; renderGldDg(G); }; } }
@@ -12483,7 +12496,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
             `<td>${esc(r.et || '')}<div style="color:${DG_COL[r.dg] || 'inherit'};font-weight:600;font-size:10.5px">${esc(r.dgx || r.dg)}</div></td><td class="r">${fInt(r.act || 0)}</td></tr>`).join('') +
           `</tbody></table></div><div class="muted" style="font-size:11px;padding-top:4px;white-space:normal;contain:inline-size">${fInt(D.length)} leads · ${esc([...S.sel].join(' + '))} · ${w === 'C' ? 'creados en ' + mC : 'creados en ' + mA} · clic de nuevo en el número para cerrar</div></td></tr>`; };
       const pc = (a, b) => b ? fPct(a / b) : '—';
-      const selTxt = (S.et && S.et.size ? 'Etapa ' + [...S.et].join(' + ') + ' · ' : '') + ([...S.sel].join(' + ') || 'ningún estado') + (S.suc.size ? ` · ${[...S.suc].join(', ')}` : '') + (S.tal === 'not' ? ' · sin UU en taller' : S.tal === 'tal' ? ' · solo UU en taller' : '');
+      const selTxt = (S.et && S.et.size ? 'Etapa ' + [...S.et].join(' + ') + ' · ' : '') + ([...S.sel].join(' + ') || 'ningún estado') + (S.suc.size ? ` · ${[...S.suc].join(', ')}` : '') + (S.tal === 'not' ? ' · sin UU en taller' : S.tal === 'tal' ? ' · solo UU en taller' : '') + (S.mes.size ? ' · ' + [...S.mes].sort().map(k => MESES[k % 100 - 1]).join(' + ') : '') + (S.dia.size ? ' · día ' + [...S.dia].sort((a, b) => a - b).join(', ') : '');
       $('gldDg' + n + 'Note').textContent = `${selTxt} · ${fInt(TN)} de ${fInt(TT)} leads (${pc(TN, TT)})` + (hasA ? ` · ${fInt(TC)} de ${mC} y ${fInt(TA)} de ${mA}` : '');
       $('gldDg' + n).innerHTML = `<thead><tr><th style="text-align:left">Sucursal · clic para ver vendedores</th><th>Leads ${esc(mC)}</th>${hasA ? `<th title="Leads creados en el mes anterior">Leads ${esc(mA)}</th>` : ''}<th>% de la sucursal</th><th>% del total elegido</th><th>Asignados</th></tr></thead><tbody>` +
         rows.map(s => { const open = S.open.has(s.id);
