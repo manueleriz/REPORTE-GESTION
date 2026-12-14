@@ -4587,14 +4587,14 @@ const CORE = (() => {
     const cvQ = new Map();
     for (const r of model.sales) if (r.cv && r.g > 0 && !r.src) { cvDate.set(r.cv, K(r.y, r.m, r.d)); if (r.dps != null) cvDps.set(r.cv, Math.max(0, r.dps)); if (r.x) cvQ.set(r.cv, r.x); }
     let dT = 0, nT = 0;
-    const blank = () => ({ uu: 0, nMg: 0, mg: 0, mgp: 0, alto: 0, bajo: 0, nPot: 0, pot: 0, m1c: 0, dsc: 0, bf: 0, sinCosto: 0, sinOpp: 0 });
+    const blank = () => ({ uu: 0, nMg: 0, mg: 0, mgp: 0, nMc: 0, mc: 0, mcp: 0, alto: 0, bajo: 0, nPot: 0, pot: 0, m1c: 0, dsc: 0, bf: 0, sinCosto: 0, sinOpp: 0 });
     const T = blank(), bySuc = {}, byResp = {}, bySR = {}, alerts = [], units = [];
     // detalle de unidades por ejecutivo (17-11): modelo desde Quiter (por Ref. = CV); si no, desde el inventario por patente
     let invMo = null; const modF = (ref, pat, ma) => { const q = ref ? cvQ.get(ref) : null; if (q && q.mo) return [q.ma, q.mo, q.an].filter(Boolean).join(' ');
       if (!invMo) { invMo = new Map(); for (const r of model.invAll || model.inventario || []) { const p = String(r.pat || '').toUpperCase(); if (p && r.mo && !invMo.has(p)) invMo.set(p, r); } }
       const i = pat ? invMo.get(String(pat).toUpperCase()) : null; return i ? [i.ma, i.mo].filter(Boolean).join(' ') : (ma || ''); };
     // suma (sg = 1) o resta (sg = −1, nota de crédito) una UU con su margen Llaima
-    const addU = (x, o, sg, op) => { x.uu += sg; if (o.mg == null) return; x.nMg += sg; x.mg += sg * o.mg; x.mgp += sg * (o.mgp || 0); if (sg > 0) { if (o.mgp > CFG.margenAlto) x.alto++; if (o.mgp < CFG.margenBajo) x.bajo++; }
+    const addU = (x, o, sg, op) => { x.uu += sg; if (o.mg == null) return; x.nMg += sg; x.mg += sg * o.mg; x.mgp += sg * (o.mgp || 0); if (o.mgc != null) { x.nMc += sg; x.mc += sg * o.mgc; x.mcp += sg * (o.mgcp || 0); }   /* MG3_PATCH: Margen de Contribución (Mg3) */ if (sg > 0) { if (o.mgp > CFG.margenAlto) x.alto++; if (o.mgp < CFG.margenBajo) x.bajo++; }
       // margen potencial a precio de lista (lista − costo neto) vs Margen 1 real
       if (o.lp > 0 && o.cst > 0 && !(op && Math.abs(o.lp - o.cst) < 1)) { x.nPot += sg; x.pot += sg * (o.lp - o.cst); x.m1c += sg * o.mg; x.dsc += sg * (o.dsc || 0); const ot = o.lp - o.cst - o.mg - (o.dsc || 0); x.bf += sg * Math.min(Math.max(0, ot), o.bf || 0); } else x.sinCosto += sg; };
     const counted = new Set(), srcL = new Set(); for (const r of model.sales) if (r.src && r.lref) srcL.add(r.lref);
@@ -4664,7 +4664,7 @@ const CORE = (() => {
     }
     const fin = x => { const perd = x.pot - x.m1c; return { ...x, mgU: x.nMg ? x.mg / x.nMg : null, mgpP: x.nMg ? x.mgp / x.nMg : null,
       perd, otros: perd - x.dsc, potU: x.nPot ? x.pot / x.nPot : null, m1U: x.nPot ? x.m1c / x.nPot : null, perdU: x.nPot ? perd / x.nPot : null,
-      dscU: x.nPot ? x.dsc / x.nPot : null, otrosU: x.nPot ? (perd - x.dsc) / x.nPot : null, bfU: x.nPot ? x.bf / x.nPot : null, sexU: x.nPot ? (perd - x.dsc - x.bf) / x.nPot : null, capt: x.pot > 0 ? x.m1c / x.pot : null }; };
+      dscU: x.nPot ? x.dsc / x.nPot : null, otrosU: x.nPot ? (perd - x.dsc) / x.nPot : null, bfU: x.nPot ? x.bf / x.nPot : null, mcU: x.nMc ? x.mc / x.nMc : null, mcpP: x.nMc ? x.mcp / x.nMc : null, sexU: x.nPot ? (perd - x.dsc - x.bf) / x.nPot : null, capt: x.pot > 0 ? x.m1c / x.pot : null }; };
     const sucById = Object.fromEntries(model.sucursales.map(s => [s.id, s]));
     return { P, T: fin(T), sucs: Object.entries(bySuc).map(([id, x]) => ({ id, ciudad: sucById[id].ciudad, ...fin(x) })),
       resp: Object.entries(byResp).map(([id, x]) => ({ id, ...fin(x), ciudad: sucById[x.suc].ciudad })),
@@ -10788,6 +10788,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       { k: 'perdU', t: 'Perdido/UU (M$)', f: r => `<b style="color:var(--bad)">${mil(r.perdU)}</b>` }, { k: 'dscU', t: 'Dcto factura/UU', f: r => mil(r.dscU) }, { k: 'bfU', t: 'Bono fin./UU', f: r => mil(r.bfU) }, { k: 'sexU', t: 'Sin explicar/UU', f: r => mil(r.sexU) },
       { k: 'capt', t: '% Captura', f: r => `<b>${fPct(r.capt)}</b>` }, { k: 'perd', t: 'Perdido total (MM$)', f: r => mm(r.perd) },
       { k: 'mgpP', t: 'M1% prom.', f: r => `<b style="color:${mgpCol(r.mgpP)}">${r.mgpP == null ? '' : nf1.format(r.mgpP) + ' %'}</b>` },
+      { k: 'mcU', t: 'Mg3/UU (M$)', f: r => `<b>${mil(r.mcU)}</b>` }, { k: 'mcpP', t: 'M3% prom.', f: r => `<b style="color:${mgpCol(r.mcpP)}">${r.mcpP == null ? '' : nf1.format(r.mcpP) + ' %'}</b>` },
       { k: 'bajo', t: `Bajo ${CORE.CFG.margenBajo}%`, f: r => r.bajo ? `<b style="color:var(--bad)">${r.bajo}</b>` : '' }, { k: 'alto', t: `Sobre ${CORE.CFG.margenAlto}%`, f: r => r.alto ? `<b style="color:var(--warn)">${r.alto}</b>` : '' }];
     const cols = mCols(mgnView === 'suc' ? 'Sucursal' : 'Vendedor (Llaima)');
     const LST = mgnView === 'suc' ? M.sucs : M.resp;
@@ -10811,7 +10812,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       const net = U.reduce((t, u) => t + (u.nc ? -1 : 1), 0), avg = kp => { const z = U.filter(u => !u.nc && u[kp] != null); return z.length ? z.reduce((t, u) => t + u[kp], 0) / z.length : null; };
       const sum = k => { const z = U.filter(u => u[k] != null); return z.length ? z.reduce((t, u) => t + u[k], 0) : null; };
       $(pf + 'UniTitle').textContent = `Unidades · ${nm} (${fInt(net)} UU${U.some(u => u.nc) ? ` netas, ${U.filter(u => u.nc).length} NC` : ''})`;
-      box.querySelector('.mgUniNote').textContent = 'Mg1 = Margen 1 de Llaima · % sobre precio de venta (Llaima) · Total %: promedio simple · NC restan con el margen de la venta original · Mg3 se agregará cuando venga en Llaima';
+      box.querySelector('.mgUniNote').textContent = 'Mg1 = Margen 1 de Llaima · Mg3 = Margen de Contribución (MGC%) de Llaima · % sobre precio de venta (Llaima) · Total %: promedio simple · NC restan con el margen de la venta original';
       const tipo = u => u.nc ? '<span class="pill bajo" title="Nota de crédito: anula una venta anterior">NC</span>' : u.op ? `<span class="pill" title="${esc(u.et)}">Abierta</span>` : 'Facturada';
       sortTable($(pf + 'Uni'), pf + 'uni', [
         { k: 'tipo', t: 'Tipo', l: 1, v: u => u.nc ? 2 : u.op ? 1 : 0, f: u => u.id === 'Total' ? '<b>Total</b>' : tipo(u) },
@@ -10819,7 +10820,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
         { k: 'ref', t: 'Referencia', l: 1, f: u => u.id === 'Total' ? '' : `<span title="${u.nc && u.orig ? 'Anula la CV ' + esc(u.orig) : 'Referencia Quiter (CV)'}">${esc(u.ref || '—')}</span>` },
         { k: 'pat', t: 'Patente', l: 1, f: u => `<b>${esc(u.pat || '')}</b>` },
         { k: 'mod', t: 'Modelo', l: 1, f: u => esc(u.mod || '') },
-        { k: 'mg', t: 'Mg1 $', f: u => pesos(u.mg) }, { k: 'mgp', t: 'Mg1 %', f: u => pctU(u.mgp) }],   // Mg3: pendiente, Manuel lo agregará como columna en Llaima
+        { k: 'mg', t: 'Mg1 $', f: u => pesos(u.mg) }, { k: 'mgp', t: 'Mg1 %', f: u => pctU(u.mgp) }, { k: 'mgc', t: 'Mg3 $', f: u => pesos(u.mgc) }, { k: 'mgcp', t: 'Mg3 %', f: u => pctU(u.mgcp) }],   // Mg3: pendiente, Manuel lo agregará como columna en Llaima
         U.map((u, i) => ({ ...u, id: 'u' + i })), { id: 'Total', mg: sum('mg'), mgp: avg('mgp'), mgc: sum('mgc'), mgcp: avg('mgcp') }, { k: 'fk', asc: true });
     };
     if (mgnEjeSel && !(M.sr || []).some(r => r.id === mgnEjeSel && r.suc === mgnSel)) mgnEjeSel = null;
