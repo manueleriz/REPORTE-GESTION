@@ -7352,9 +7352,9 @@ const CORE = (() => {
     const SJ = sucs.map(s => { const sx = MODEL.sucursales.find(x => x.id === s.name) || {}, p = plan(sx), o = bS[s.name] || blank(), X = CORE.resumenVend(MODEL, STATE, s.name);
       const meta = p ? p[2] : (MODEL.metas[`${STATE.y}-${STATE.m}-${s.name}`] || 0), tramo = p ? p[3] : '—', pct = p ? ICD_PCT(p[3]) : null;
       const venta = ICDJ_BASE === 'fac' ? X.T.fact : X.T.ttl, c = meta ? venta / meta : null, m70 = Math.ceil(meta * 0.7 - 1e-9);
-      const bv = EV.filter(e => e.s === s.name).reduce((t, e) => t + e.F.bono, 0), ok70 = meta ? venta >= m70 : false;
+      /* ICJ_POT */ const bv = EV.filter(e => e.s === s.name).reduce((t, e) => t + e.F.pot, 0), bvOk = EV.filter(e => e.s === s.name).reduce((t, e) => t + e.F.bono, 0), ok70 = meta ? venta >= m70 : false;
       const dps3 = Math.round(o.pats.reduce((t, x) => t + x.val, 0) / 3), F = forum(o), fOk = c != null && c >= 1 - 1e-9 && F.pnt != null && F.pnt >= 0.45 - 1e-9;
-      const r = { id: s.name, jefe: s.jefe, plan: !!p, meta, tramo, pct, venta, c, m70, ok70, bv, bFac: ok70 && pct ? Math.round(bv * pct) : 0, nPat: o.pats.length, dps3, pnt: F.pnt, ufi: F.ufi, uuF: o.uuF, fOk, bFor: fOk ? 400000 : 0, pats: o.pats };
+      const r = { id: s.name, jefe: s.jefe, plan: !!p, meta, tramo, pct, venta, c, m70, ok70, bv, bvOk, bFac: pct ? Math.round(bv * pct) : 0, nPat: o.pats.length, dps3, pnt: F.pnt, ufi: F.ufi, uuF: o.uuF, fOk, bFor: fOk ? 400000 : 0, pats: o.pats };
       r.tot = r.bFac + r.dps3 + r.bFor; return r; });
     return { R, D, sucs, EV, JX, SJ };
   }
@@ -7452,13 +7452,13 @@ const CORE = (() => {
     $('icjBase').innerHTML = [['ttl', 'Facturadas + abiertas'], ['fac', 'Sólo facturadas']].map(([k, l]) => `<button data-g="${k}" class="${ICDJ_BASE === k ? 'on' : ''}">${l}</button>`).join('');
     $('icjBase').onclick = e => { const b = e.target.closest('button'); if (!b) return; ICDJ_BASE = b.dataset.g; renderIctJ(); };
     $('icjNote').textContent = `${MESES[STATE.m - 1]} ${STATE.y} al día ${C.D} · cumplimiento con ${ICDJ_BASE === 'fac' ? 'sólo facturadas' : 'facturadas + abiertas'} sobre la meta oficial del plan · bono DPS y Forum con facturas Quiter vigentes`;
-    $('icjKpis').innerHTML = kcard($f(sum(r => r.tot)), 'Total incentivos JJSS', '% facturación + DPS 1/3 + Forum') + kcard($f(sum(r => r.bFac)), `% del bono de vendedores · ${fInt(J.filter(r => r.bFac).length)} sucursales`, 'Requiere 70 % de la meta') +
+    $('icjKpis').innerHTML = kcard($f(sum(r => r.tot)), 'Total incentivos JJSS', '% facturación + DPS 1/3 + Forum') + kcard($f(sum(r => r.bFac)), `% del bono de vendedores · ${fInt(J.filter(r => r.bFac).length)} sucursales`, `${$f(sum(r => r.ok70 ? r.bFac : 0))} con 70 % de la meta (se paga) · resto pendiente`) +
       kcard($f(sum(r => r.dps3)), `Bono DPS 1/3 · ${fInt(sum(r => r.nPat))} patentes`, '1/3 del valor por patente') + kcard($f(sum(r => r.bFor)), `Forum $400.000 · ${fInt(J.filter(r => r.bFor).length)} sucursales`, 'Meta de venta y PNT Forum ≥ 45 %');
     const pB = c => c == null ? '—' : `<b style="color:${c >= 1 ? 'var(--good)' : c >= 0.7 ? 'var(--warn)' : 'var(--bad)'}">${fPct(c)}</b>`;
     sortTable($('icjTbl'), 'icjtbl', [{ k: 'id', t: 'Sucursal', l: 1, f: r => r.tt ? '<b>Total</b>' : `<b>${esc(r.id)}</b>${r.plan ? '' : ' <span class="muted" title="No está en la hoja del plan: meta del dashboard">*</span>'}` }, { k: 'jefe', t: 'Jefe', l: 1, f: r => esc(r.jefe || '') },
       { k: 'tramo', t: 'Tramo n° vend.', l: 1, f: r => r.tt ? '' : `${esc(r.tramo)} <span class="muted" style="font-size:11px">${r.pct ? fPct(r.pct) : ''}</span>` }, { k: 'meta', t: 'Meta', f: r => fInt(r.meta) }, { k: 'm70', t: '70 % meta', f: r => r.tt ? '' : fInt(r.m70) },
       { k: 'venta', t: 'Venta', f: r => `<b>${fInt(r.venta)}</b>` }, { k: 'c', t: '% cumpl.', f: r => pB(r.c) },
-      { k: 'bv', t: 'Bono facturación vendedores', f: r => $f(r.bv) }, { k: 'bFac', t: '% del bono (JJSS)', f: r => r.tt ? `<b>${$f(r.bFac)}</b>` : r.ok70 ? `<b style="color:var(--good)">${$f(r.bFac)}</b>` : `<span class="muted">bajo 70 % (faltan ${fInt(Math.max(0, r.m70 - r.venta))})</span>` },
+      { k: 'bv', t: 'Bono facturación vendedores', f: r => `<span title="Lo que están ganando los ejecutivos por facturación semanal (con o sin llave de 7 UU) · ${$f(r.bvOk)} ya con llave">${$f(r.bv)}</span>` }, { k: 'bFac', t: '% del bono (JJSS)', f: r => r.tt ? `<b>${$f(r.bFac)}</b>` : r.ok70 ? `<b style="color:var(--good)">${$f(r.bFac)}</b>` : `<b style="color:var(--bad)" title="Se paga al llegar al 70 % de la meta">${$f(r.bFac)}</b> <span class="muted" style="font-size:11px">bajo 70 % (faltan ${fInt(Math.max(0, r.m70 - r.venta))})</span>` },
       { k: 'nPat', t: 'Patentes con bono', f: r => fInt(r.nPat) }, { k: 'dps3', t: 'Bono DPS 1/3', f: r => `<b style="color:var(--good)">${$f(r.dps3)}</b>` },
       { k: 'pnt', t: 'PNT Forum', f: r => r.pnt == null ? '—' : `<b style="color:${r.pnt >= 0.45 ? 'var(--good)' : 'var(--bad)'}">${fPct(r.pnt)}</b> <span class="muted" style="font-size:11px">${fInt(r.ufi)}/${fInt(r.uuF)}</span>` },
       { k: 'bFor', t: 'Forum $400.000', f: r => r.tt ? `<b>${$f(r.bFor)}</b>` : r.bFor ? `<b style="color:var(--good)">${$f(r.bFor)}</b>` : `<span class="muted">${r.c != null && r.c < 1 ? 'falta meta' : 'falta PNT'}</span>` },
