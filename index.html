@@ -2031,6 +2031,14 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
           <span class="muted" style="font-size:11.5px">(elige una o ambas para ver qué UU de origen funcionarían mejor en el destino, según ventas y leads del modelo)</span></div>
         <div class="tbl-wrap"><table id="trsTbl" class="stbl"></table></div>
       </div>
+      <div class="panel" id="d100Panel">
+        <div class="panel-h"><h2 id="d100T">UU con DPS mayor a 100 días</h2><span class="note" id="d100Note"></span></div>
+        <div style="padding:8px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Sucursal (clic para sumar o quitar):</span><div class="seg" id="d100Suc" style="flex-wrap:wrap"></div></div>
+        <div style="padding:8px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Origen del DPS:</span><div class="seg" id="d100Org"><button data-g="all" class="on">Todos</button><button data-g="pro">Propios de la zona</button><button data-g="her">Llegados de otra zona</button></div>
+          <span class="muted" style="font-size:12px;margin-left:10px">Descuento a aplicar · desde</span><input id="d100Da" type="number" min="0" max="60" step="0.5" value="5" style="width:64px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:inherit"><span class="muted" style="font-size:12px">% hasta</span><input id="d100Db" type="number" min="0" max="60" step="0.5" value="10" style="width:64px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:inherit"><span class="muted" style="font-size:12px">%</span>
+          <div class="seg" id="d100Pre" style="margin-left:6px"><button data-g="0-5">0–5 %</button><button data-g="3-8">3–8 %</button><button data-g="5-10">5–10 %</button><button data-g="10-15">10–15 %</button></div></div>
+        <div class="tbl-wrap" style="max-height:620px"><table id="d100Tbl" class="stbl"></table></div>
+      </div>
       <div class="panel">
         <div class="panel-h"><h2>UU en tránsito · por origen de compra</h2><span class="note" id="stTrNote"></span></div>
         <div class="tbl-wrap"><table id="stTrOri" class="stbl"></table></div>
@@ -10356,6 +10364,72 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
   $('rskReset').onclick = () => { rskSel = { s: null, k: 'risk' }; renderStk(); };
   // ---- UU en tránsito (Manuel 20-10): por origen de compra y por ciudad → marca, con detalle de UU ----
   const STR_OPEN = new Set(); let STR_SEL = null;   // STR_SEL: { t: 'o'|'c'|'m', v, l }
+  /* STK_D100 (Manuel 15-12): UU con DPS > 100 días, propio o heredado, márgenes con precio contado y CC y con descuento */
+  const D100 = { suc: new Set(), org: 'all', da: 5, db: 10 };
+  function renderD100(sucs) {
+    if (!$('d100Tbl')) return;
+    const ok = new Set(sucs.map(s => s.id)), ST = MODEL.invSt || {}, FK = MODEL.invFk || [], is = MODEL.invSnap, pN = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const kD = k => Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100), kOf = t => { const d = new Date(t); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+    const hoyK = is ? is.y * 10000 + is.m * 100 + is.d : (FK[FK.length - 1] || 0), fd = k => k ? `${k % 100}-${Math.floor(k / 100) % 100}-${Math.floor(k / 10000)}` : '—';
+    const cn = x => String(x || '').toUpperCase().replace(/^USADOS\s+/, '').replace(/\s+/g, ' ').trim();
+    const nz = x => cn(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 ]/g, ''), SZ = Object.fromEntries(MODEL.sucursales.map(x => [x.id, x.zona])), CZ = {};
+    for (const r of MODEL.invAll || []) if (r.con && r.s && SZ[r.s]) CZ[nz(r.con)] = { s: r.s, z: SZ[r.s] };
+    const zOf = c => (CZ[nz(c)] || {}).z || null, sOf = c => (CZ[nz(c)] || {}).s || null, nice = c => String(c || '').toLowerCase().replace(/(^|[\s(.-])(\S)/g, (m0, a0, b0) => a0 + b0.toUpperCase());
+    const U0 = (MODEL.inventario || []).filter(u => ok.has(u.s) && (u.dps || 0) > 100).map(u => {
+      const A = ST[pN(u.pat)] || [], ing = hoyK ? kOf(kD(hoyK) - u.dps * 864e5) : null;
+      // desde cuándo está en el concesionario actual (fotos de inventario seguidas con el mismo concesionario)
+      // se saltan las fotos en que no aparece (''); se corta cuando aparece en otro concesionario
+      let j = A.length - 1, prev = null; for (let t = A.length - 2; t >= 0; t--) { if (A[t][1] === '') continue; if (cn(A[t][3]) !== cn(A[j][3])) { prev = A[t]; break; } j = t; }
+      const desde = A.length ? A[j][0] : null, antes = !!(A.length && j === 0 && A[0][0] === FK[0]);
+      // llegada a la zona: se retrocede mientras esté en sucursales de la misma zona (las fotos en que no aparece se saltan)
+      const zNow = SZ[u.s]; let jz = A.length - 1, prevZ = null; if (A.length && zOf(A[jz][3]) !== zNow) { for (let t = A.length - 1; t >= 0; t--) if (A[t][1] !== '' && zOf(A[t][3]) === zNow) { jz = t; break; } }
+      for (let t = jz - 1; t >= 0; t--) { if (A[t][1] === '') continue; if (zOf(A[t][3]) !== zNow) { prevZ = A[t]; break; } jz = t; }
+      const zDesde = A.length ? A[jz][0] : null, zAntes = !!(A.length && jz === 0 && A[0][0] === FK[0] && !prevZ);
+      let dZ = zDesde ? Math.round((kD(hoyK) - kD(zDesde)) / 864e5) : null; if (dZ != null && dZ > u.dps) dZ = u.dps; if (zAntes) dZ = u.dps;
+      const sinReg = !prevZ && !zAntes && dZ != null && dZ < u.dps - 3, herZ = !!((prevZ || sinReg) && dZ != null && dZ < u.dps - 3), deZ = prevZ ? (sOf(prevZ[3]) ? `${sOf(prevZ[3])} (${zOf(prevZ[3])})` : nice(prevZ[3])) : sinReg ? 'Sin registro previo en el inventario (no aparecía en las fotos)' : '';
+      let dS = desde ? Math.round((kD(hoyK) - kD(desde)) / 864e5) : null; if (dS != null && dS > u.dps) dS = u.dps;
+      const her = !!(prev && prev[1] !== '' && cn(prev[3]) && cn(prev[3]) !== cn(A[j][3]) && dS != null && dS < u.dps - 3);
+      const deOtra = her ? String(prev[3]).toLowerCase().replace(/(^|[\s(.-])(\S)/g, (m0, a0, b0) => a0 + b0.toUpperCase()) : '';
+      const pl = u.pcon || u.pc || null, cc = u.pcc || null, co = u.cbo || u.cbr || null;
+      return { ...u, ing, desde: antes ? null : desde, desdeAntes: antes ? FK[0] : null, dS: antes ? u.dps : dS, her: herZ, herS: her, deOtra, zDesde: zAntes ? null : zDesde, zAntes, dZ, deZ, zNow, pl, cc, co,
+        mg: pl != null && co != null ? pl - co : null, mgc: cc != null && co != null ? cc - co : null }; });
+    const sAll = [...new Set(U0.map(u => u.s))].sort((a, b) => a.localeCompare(b)); for (const x of [...D100.suc]) if (!sAll.includes(x)) D100.suc.delete(x);
+    $('d100Suc').innerHTML = `<button data-g="__all" class="${D100.suc.size ? '' : 'on'}">Todas</button>` + sAll.map(x => `<button data-g="${esc(x)}" class="${D100.suc.has(x) ? 'on' : ''}">${esc(x)} <span class="muted">(${fInt(U0.filter(u => u.s === x).length)})</span></button>`).join('');
+    $('d100Suc').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') D100.suc.clear(); else D100.suc.has(g) ? D100.suc.delete(g) : D100.suc.add(g); renderD100(sucs); };
+    [...$('d100Org').children].forEach(b => b.classList.toggle('on', b.dataset.g === D100.org));
+    $('d100Org').onclick = e => { const b = e.target.closest('button'); if (!b) return; D100.org = b.dataset.g; renderD100(sucs); };
+    const rd = () => { let a = parseFloat(String($('d100Da').value).replace(',', '.')), b = parseFloat(String($('d100Db').value).replace(',', '.')); a = isFinite(a) ? Math.min(60, Math.max(0, a)) : 0; b = isFinite(b) ? Math.min(60, Math.max(0, b)) : a; if (b < a) [a, b] = [b, a]; D100.da = a; D100.db = b; renderD100(sucs); };
+    $('d100Da').onchange = rd; $('d100Db').onchange = rd; $('d100Da').value = D100.da; $('d100Db').value = D100.db;
+    [...$('d100Pre').children].forEach(b => b.classList.toggle('on', b.dataset.g === `${D100.da}-${D100.db}`));
+    $('d100Pre').onclick = e => { const b = e.target.closest('button'); if (!b) return; const [a, c] = b.dataset.g.split('-').map(Number); D100.da = a; D100.db = c; renderD100(sucs); };
+    const U = U0.filter(u => (!D100.suc.size || D100.suc.has(u.s)) && (D100.org === 'all' || (D100.org === 'her') === u.her)).sort((a, b) => b.dps - a.dps);
+    const DS = D100.da === D100.db ? [D100.da] : [D100.da, D100.db], rnd = v => Math.round(v / 10000) * 10000;
+    const mm = v => v == null ? '—' : '$' + fInt(Math.round(v)), pc = (a, b) => a == null || !b ? '—' : fPct(a / b), col = v => v == null ? 'inherit' : v < 0 ? 'var(--bad)' : v < 0.05 ? 'var(--warn)' : 'var(--good)';
+    const mgC = (m, p) => `<td class="num">${mm(m)}</td><td class="num"><b style="color:${col(m != null && p ? m / p : null)}">${pc(m, p)}</b></td>`;
+    const grp = d => { const f = 1 - d / 100; return { d, f }; };
+    const head = `<thead><tr><th rowspan="2" style="text-align:left">Patente</th><th rowspan="2" style="text-align:left">Sucursal</th><th rowspan="2" style="text-align:left">Marca · modelo · año</th><th rowspan="2" style="text-align:left">Estado</th>` +
+      `<th rowspan="2">DPS</th><th rowspan="2" title="Fecha de ingreso a la compañía = fecha de la foto − DPS">Ingreso</th><th rowspan="2" style="text-align:left" title="De dónde llegó a la zona (sucursal o concesionario anterior en las fotos de inventario)">Llegó a la zona desde</th><th rowspan="2" title="Primera foto de inventario seguida en sucursales de la zona">Fecha de llegada a la zona</th><th rowspan="2">Días en la zona</th><th rowspan="2" title="DPS acumulado antes de llegar a la zona">DPS heredado</th><th rowspan="2" title="Primera foto seguida en la sucursal actual">En la sucursal actual desde</th><th rowspan="2">Días en la sucursal</th>` +
+      `<th rowspan="2" title="Costo bruto + otros gastos">Costo</th><th colspan="3" style="border-left:2px solid var(--line)">Precio lista contado</th><th colspan="3">Precio lista CC</th>` +
+      DS.map(d => `<th colspan="6" style="border-left:2px solid var(--line)">Con ${nf1.format(d)} % de descuento</th>`).join('') + `</tr><tr>` +
+      `<th style="border-left:2px solid var(--line)">Precio</th><th>MG $</th><th>MG %</th><th>Precio</th><th>MG $</th><th>MG %</th>` +
+      DS.map(() => `<th style="border-left:2px solid var(--line)">Contado</th><th>MG $</th><th>MG %</th><th>CC</th><th>MG $</th><th>MG %</th>`).join('') + `</tr></thead>`;
+    const T = { n: 0, co: 0, pl: 0, cc: 0, nP: 0, nC: 0, mg: 0, mgc: 0, D: DS.map(() => ({ p: 0, m: 0, c: 0, mc: 0 })) };
+    const body = U.map(u => { if (u.co != null && u.pl != null) { T.pl += u.pl; T.mg += u.mg; T.nP++; } if (u.co != null && u.cc != null) { T.cc += u.cc; T.mgc += u.mgc; T.nC++; } T.n++;
+      const dCells = DS.map((d, i) => { const f = 1 - d / 100, p2 = u.pl != null ? rnd(u.pl * f) : null, c2 = u.cc != null ? rnd(u.cc * f) : null, m2 = p2 != null && u.co != null ? p2 - u.co : null, mc2 = c2 != null && u.co != null ? c2 - u.co : null;
+        if (m2 != null) { T.D[i].p += p2; T.D[i].m += m2; } if (mc2 != null) { T.D[i].c += c2; T.D[i].mc += mc2; }
+        return `<td class="num" style="border-left:2px solid var(--line)"><b>${mm(p2)}</b></td>${mgC(m2, p2)}<td class="num"><b>${mm(c2)}</b></td>${mgC(mc2, c2)}`; }).join('');
+      return `<tr><td style="text-align:left"><b>${esc(u.pat)}</b></td><td style="text-align:left">${esc(u.s)}</td><td style="text-align:left">${esc([u.ma, u.mo, u.an].filter(Boolean).join(' '))}</td><td style="text-align:left;font-size:11.5px">${esc(u.sv || '')}<div class="muted">${esc(u.sl || '')}</div></td>` +
+        `<td class="num"><b style="color:${u.dps > 180 ? 'var(--bad)' : 'var(--warn)'}">${fInt(u.dps)}</b></td><td class="num">${fd(u.ing)}</td><td style="text-align:left">${u.her ? `<span style="color:var(--warn);font-weight:600">${esc(u.deZ)}</span>` : u.zAntes ? `<span class="muted">En la zona desde antes de la 1ª foto</span>` : `<span>Ingreso directo a la zona</span><div class="muted" style="font-size:11px">${esc(u.ori || '')}</div>`}</td>` +
+        `<td class="num">${u.zAntes ? 'antes del ' + fd(FK[0]) : fd(u.zDesde)}</td><td class="num"><b>${u.dZ == null ? '—' : (u.zAntes ? '≥ ' : '') + fInt(u.dZ)}</b></td><td class="num">${u.her ? `<b style="color:var(--warn)">${fInt(u.dps - u.dZ)}</b>` : '0'}</td>` +
+        `<td class="num">${u.desdeAntes ? 'antes del ' + fd(u.desdeAntes) : fd(u.desde)}</td><td class="num">${u.dS == null ? '—' : (u.desdeAntes ? '≥ ' : '') + fInt(u.dS)}</td>` +
+        `<td class="num">${mm(u.co)}</td><td class="num" style="border-left:2px solid var(--line)">${mm(u.pl)}</td>${mgC(u.mg, u.pl)}<td class="num">${mm(u.cc)}</td>${mgC(u.mgc, u.cc)}${dCells}</tr>`; }).join('');
+    const tot = `<tr class="tot"><td style="text-align:left" colspan="12"><b>Total ${fInt(T.n)} UU</b> <span class="muted" style="font-weight:400">· ${fInt(U.filter(u => u.her).length)} llegadas de otra zona · DPS prom. ${fInt(U.length ? U.reduce((t, u) => t + u.dps, 0) / U.length : 0)}</span></td><td></td>` +
+      `<td class="num" style="border-left:2px solid var(--line)">${mm(T.pl)}</td>${mgC(T.mg, T.pl)}<td class="num">${mm(T.cc)}</td>${mgC(T.mgc, T.cc)}` +
+      T.D.map(o => `<td class="num" style="border-left:2px solid var(--line)">${mm(o.p)}</td>${mgC(o.m, o.p)}<td class="num">${mm(o.c)}</td>${mgC(o.mc, o.c)}`).join('') + `</tr>`;
+    $('d100Tbl').innerHTML = head + '<tbody>' + (U.length ? body : `<tr><td colspan="${19 + DS.length * 6}" class="muted" style="padding:12px">Sin UU con DPS mayor a 100 días con estos filtros</td></tr>`) + tot + '</tbody>';
+    $('d100T').textContent = `UU con DPS mayor a 100 días · ${fInt(U.length)} UU`;
+    $('d100Note').textContent = `Inventario${is ? ' al ' + is.d + '-' + is.m + '-' + is.y : ''} · ingreso = fecha de la foto − DPS · llegada a la zona = primera foto de inventario seguida en sucursales de la zona (fotos desde el ${fd(FK[0])}) · DPS heredado = días que ya tenía al llegar a la zona · costo = costo bruto + otros gastos · MG = precio − costo · precio con descuento redondeado a $10.000`;
+  }
   function renderStkTr(sucs) {
     const sm = Object.fromEntries(MODEL.sucursales.map(s => [s.id, s])), ok = new Set(sucs.map(s => s.id));
     // origen VPP (Manuel 20-10): por patente en la base VPP → marca y sucursal de venta (concesionario de nuevos) que tomó la UU
@@ -10722,6 +10796,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       { k: 'fR', t: 'Alerta', l: 1, v: r => (r.fL ? 2 : 0) + (r.fM ? 1 : 0), f: r => flag(r.fL, 'Sin leads') + ' ' + flag(r.fM, 'Precio sin mover') }],
       det, null, { k: 'dsmX', asc: false });
     $('stkNote').textContent = T.otros ? `${T.otros} UU con status fuera de las categorías se incluyen sólo en el total` : 'Stock MOS = EN SUCURSAL · DISPONIBLE (sin reservado) · MOS = stock MOS ÷ venta promedio mensual de los 3 meses anteriores (netas de NC) · Ventas = facturadas + abiertas del mes al día de corte';
+    try { renderD100(sucs); } catch (e) { console.warn('dps 100', e); }
     renderStkTr(sucs);
     try { renderTaller(); } catch (e) { console.warn('taller', e); }
   }
