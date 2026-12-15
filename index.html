@@ -709,6 +709,22 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       <div id="vd3Det" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:13px" id="vd3DT"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
         <div class="tbl-wrap" style="max-height:none"><table id="vd3DTbl" class="stbl"></table></div></div>
     </div>
+    <!-- RES_GD_FC --><div class="panel" id="gdPanel">
+      <div class="panel-h"><h2 id="gdT">Gestión diaria por ejecutivo</h2><span class="note" id="gdNote"></span><div class="spacer" style="flex:1"></div>
+        <div class="seg" id="gdExp"><button data-g="open">Expandir todo</button><button data-g="close">Contraer todo</button></div></div>
+      <div style="padding:8px 14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px;min-width:40px">Día:</span><div class="seg" id="gdDia" style="flex-wrap:wrap"></div></div>
+      <div class="tbl-wrap" style="max-height:none"><table id="gdTbl" class="stbl"></table></div>
+      <div id="gdDetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="gdDetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
+        <div class="tbl-wrap" style="max-height:none"><table id="gdDet" class="stbl"></table></div></div>
+    </div>
+    <div class="panel" id="fcPanel">
+        <div class="panel-h"><h2 id="fcT">Cotizaciones Forum por ejecutivo · meta 4 por día hábil</h2><span class="note" id="fcNote"></span><div class="spacer" style="flex:1"></div>
+          <div class="seg" id="fcDias"><button data-g="ls" class="on">Lunes a sábado</button><button data-g="lv">Lunes a viernes</button></div>
+          <div class="seg" id="fcExp"><button data-g="open">Expandir todo</button><button data-g="close">Contraer todo</button></div></div>
+        <div class="tbl-wrap" style="max-height:none"><table id="fcTbl" class="stbl"></table></div>
+        <div id="fcDetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="fcDetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
+          <div class="tbl-wrap" style="max-height:none"><table id="fcDet" class="stbl"></table></div></div>
+      </div>
     <div class="panel" id="ncPanel">
       <div class="panel-h"><h2 id="ncT">Venta vs meta, contratos aperturados y cancelados · comparación nacional por zona</h2><span class="note" id="ncNote"></span></div>
       <div class="tbl-wrap" style="max-height:none"><table id="ncZon" class="stbl"></table></div>
@@ -716,14 +732,6 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       <div class="tbl-wrap" style="max-height:none"><table id="ncTbl" class="stbl"></table></div>
       <div id="ncDetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="ncDetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
         <div class="tbl-wrap" style="max-height:none"><table id="ncDet" class="stbl"></table></div></div>
-    </div>
-    <div class="panel" id="gdPanel">
-      <div class="panel-h"><h2 id="gdT">Gestión diaria por ejecutivo</h2><span class="note" id="gdNote"></span><div class="spacer" style="flex:1"></div>
-        <div class="seg" id="gdExp"><button data-g="open">Expandir todo</button><button data-g="close">Contraer todo</button></div></div>
-      <div style="padding:8px 14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px;min-width:40px">Día:</span><div class="seg" id="gdDia" style="flex-wrap:wrap"></div></div>
-      <div class="tbl-wrap" style="max-height:none"><table id="gdTbl" class="stbl"></table></div>
-      <div id="gdDetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="gdDetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
-        <div class="tbl-wrap" style="max-height:none"><table id="gdDet" class="stbl"></table></div></div>
     </div>
     <div class="panel" id="adPanel">
       <div class="panel-h"><h2 id="adT">Apertura de contratos y facturación por día</h2><span class="note" id="adNote"></span><div class="spacer" style="flex:1"></div>
@@ -962,14 +970,6 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       </div>
     </div>
     <div id="tabGld" hidden>
-      <div class="panel" id="fcPanel">
-        <div class="panel-h"><h2 id="fcT">Cotizaciones Forum por ejecutivo · meta 4 por día hábil</h2><span class="note" id="fcNote"></span><div class="spacer" style="flex:1"></div>
-          <div class="seg" id="fcDias"><button data-g="ls" class="on">Lunes a sábado</button><button data-g="lv">Lunes a viernes</button></div>
-          <div class="seg" id="fcExp"><button data-g="open">Expandir todo</button><button data-g="close">Contraer todo</button></div></div>
-        <div class="tbl-wrap" style="max-height:none"><table id="fcTbl" class="stbl"></table></div>
-        <div id="fcDetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="fcDetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
-          <div class="tbl-wrap" style="max-height:none"><table id="fcDet" class="stbl"></table></div></div>
-      </div>
       <div class="panel" id="gldEmpty" hidden><div style="padding:24px" class="muted" id="gldEmptyMsg"></div></div>
       <div id="gldBody">
         <div class="comp-grid">
@@ -6712,7 +6712,7 @@ const CORE = (() => {
 
     renderTable();
     try { renderFunnelRes(); } catch (e) { console.warn('funnel', e); }
-    renderProy(); renderProyJ(); try { renderVtaDia(); } catch (e) { console.warn('vtaDia', e); } try { renderApDia(); } catch (e) { console.warn('apertura por día', e); } try { renderNac(); } catch (e) { console.warn('comparación nacional', e); } try { renderGestDia(); } catch (e) { console.warn('gestión diaria', e); } renderVtaCaidas(); try { renderCaiUU(); } catch (e) { console.warn('caiUU', e); } try { renderCaiInv(); } catch (e) { console.warn('caiInv', e); } try { renderBases(); } catch (e) { console.warn('bases', e); }
+    renderProy(); renderProyJ(); try { renderVtaDia(); } catch (e) { console.warn('vtaDia', e); } try { renderApDia(); } catch (e) { console.warn('apertura por día', e); } try { renderNac(); } catch (e) { console.warn('comparación nacional', e); } try { renderGestDia(); } catch (e) { console.warn('gestión diaria', e); } try { renderFcot(); } catch (e) { console.warn('cotizaciones forum', e); } renderVtaCaidas(); try { renderCaiUU(); } catch (e) { console.warn('caiUU', e); } try { renderCaiInv(); } catch (e) { console.warn('caiInv', e); } try { renderBases(); } catch (e) { console.warn('bases', e); }
     renderTab();
 
     // avisos
