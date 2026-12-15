@@ -1667,8 +1667,9 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         <div class="panel"><div class="panel-h"><h2>Notas de crédito por mes (12 meses)</h2><div class="legend" id="perLegend"></div></div><div class="chart-box"><div id="perChart"></div></div></div>
         <div class="panel"><div class="panel-h"><h2>Notas de crédito por marca</h2><span class="note" id="perMaNote"></span></div><div class="hbars" id="perMa"></div></div>
       </div>
-      <div class="panel"><div class="panel-h"><h2>Por sucursal</h2><span class="note">Canceladas = oportunidades Llaima creadas en el período hoy en etapa Cancelado</span></div><div class="tbl-wrap"><table id="perSuc" class="stbl"></table></div></div>
-      <div class="panel"><div class="panel-h"><h2>Cancelaciones por responsable (Llaima)</h2><span class="note">Responsables con 10 o más oportunidades en el período</span></div><div class="tbl-wrap"><table id="perResp" class="stbl"></table></div></div>
+      <div class="panel"><div class="panel-h"><h2>Por sucursal · ventas canceladas</h2><span class="note" id="perSucNote"></span></div><div class="tbl-wrap"><table id="perSuc" class="stbl"></table></div>
+        <div id="perCaBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="perCaT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div><div class="tbl-wrap" style="max-height:none"><table id="perCaDet" class="stbl"></table></div></div></div>
+      <div class="panel"><div class="panel-h"><h2>Ventas canceladas por responsable (Llaima)</h2><span class="note">Desde Centralización en adelante · responsables con al menos una venta cancelada en el período</span></div><div class="tbl-wrap"><table id="perResp" class="stbl"></table></div></div>
       <div class="panel"><div class="panel-h"><h2 id="perNcTitle">Detalle de notas de crédito</h2></div><div class="tbl-wrap"><table id="perNc" class="stbl"></table></div></div>
     </div>
     <div id="tabEmb" hidden>
@@ -15349,6 +15350,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { t: 'Notas de crédito recientes', tone: 'warn', per: `${per} · días desde la venta`, tot: `Promedio ${P.T.diasP == null ? '—' : fInt(P.T.diasP)} días entre venta y NC`,
         rows: P.nc.slice(0, 5).map(r => ({ n: `${r.pat} ${r.ma}`, title: `${r.s} · ${r.vend}`, c: `${esc(r.s)} · ${r.fk % 100}-${Math.floor(r.fk / 100) % 100}`, p: r.dias == null ? '—' : `${fInt(r.dias)} d`, cls: r.dias != null && r.dias <= 7 ? 'neg' : '' })), none: 'Sin notas de crédito' }];
   }
+  const KPC = (y, m, d) => y * 10000 + m * 100 + d;   // PER_CAIDAS
   function renderPer() {
     const P = CORE.perdidas(MODEL, STATE, XMODE.per), E = P.E, T = P.T;
     $('xPer').textContent = `Período: ${perLabel(P.P)}`;
@@ -15372,19 +15374,58 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     const mxM = P.byMa.length ? P.byMa[0][1] : 1;
     $('perMa').innerHTML = P.byMa.slice(0, 10).map(([k, v]) => `<div class="hb"><span class="nm">${esc(k)}</span><span class="bar"><b style="width:${v / mxM * 100}%;background:var(--bad)"></b></span><span class="vv num"><b>${fInt(v)}</b> · ${fPct(div0(v, T.nc))}</span></div>`).join('') || '<div class="muted">Sin notas de crédito</div>';
     $('perMaNote').textContent = `${fInt(T.nc)} NC en el período`;
-    const es = Object.fromEntries(E.sucs.map(o => [o.id, o]));
-    const ids = [...new Set([...P.sucs.map(o => o.id), ...E.sucs.map(o => o.id)])];
-    const rows = ids.map(id => { const a = P.sucs.find(o => o.id === id) || { ven: 0, nc: 0 }, e = es[id] || {}; return { id, n: e.n || 0, can: e.can || 0, canc: e.canc ?? null, ven: a.ven, nc: a.nc, pNc: a.ven ? a.nc / a.ven : null, diasP: a.nd ? a.dias / a.nd : null }; });
-    sortTable($('perSuc'), 'persuc', [{ k: 'id', t: 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b>${esc(r.id)}</b>` },
-      { k: 'n', t: 'Oport. creadas', f: r => fInt(r.n) }, { k: 'can', t: 'Canceladas', f: r => fInt(r.can) }, { k: 'canc', t: '% cancel.', f: r => `<b style="color:${r.canc > E.T.canc ? 'var(--bad)' : 'inherit'}">${fPct(r.canc) || '—'}</b>` },
-      { k: 'ven', t: 'Ventas', f: r => fInt(r.ven) }, { k: 'nc', t: 'Notas de crédito', f: r => fInt(r.nc) }, { k: 'pNc', t: '% NC', f: r => `<b style="color:${r.pNc > (T.pNc || 0) ? 'var(--bad)' : 'inherit'}">${fPct(r.pNc) || '—'}</b>` },
-      { k: 'diasP', t: 'Días a la NC', f: r => r.diasP == null ? '—' : fInt(r.diasP) }], rows, { id: 'Total', n: E.T.n, can: E.T.can, canc: E.T.canc, ven: T.ven, nc: T.nc, pNc: T.pNc, diasP: T.diasP }, { k: 'canc', asc: false },
+    /* PER_CAIDAS (Manuel 15-12): solo ventas canceladas desde Centralización en adelante (MODEL.caidas) */
+    const okS = okSucIds(), pkN = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const retOk = c => !!(c.ret && pkN(c.ret.pat).length >= 5 && pkN(c.ret.pat) === pkN(c.pat));   // se volvió a tomar = mismo cliente y misma patente
+    const CA = (MODEL.caidas || []).filter(c => okS.has(c.s) && P.P.in(c.dk || c.fk || 0));
+    // Venta TTL del período: mes en curso = Venta TTL del dashboard (facturados + abiertos − NC); meses cerrados = facturadas netas de NC
+    const curYm = STATE.y * 100 + STATE.m, ttlS = {};
+    for (const r of MODEL.sales || []) { if (r.src || !okS.has(r.s)) continue; const k = KPC(r.y, r.m, r.d); if (!P.P.in(k)) continue; if (r.y * 100 + r.m === curYm && !STATE.per) continue; ttlS[r.s] = (ttlS[r.s] || 0) + (r.g || 0); }
+    if (!STATE.per && P.P.in(curYm * 100 + 1)) { const walk = n => n.level === 2 ? [n] : (n.kids || []).flatMap(walk); for (const n of (RESULT.tree || []).flatMap(walk)) if (okS.has(n.name)) ttlS[n.name] = (ttlS[n.name] || 0) + ((n.v && n.v.ttl) || 0); }
+    const G = {}, R = {}, blank = id => ({ id, ca: 0, rt: 0, sr: 0, L: [] });
+    for (const c of CA) { const rt = retOk(c);
+      for (const o of [G[c.s] || (G[c.s] = blank(c.s)), R[c.r] || (R[c.r] = { ...blank(c.r), suc: {} })]) { o.ca++; o.L.push(c); if (rt) o.rt++; else o.sr++; }
+      R[c.r].suc[c.s] = 1; }
+    const ncS = Object.fromEntries(P.sucs.map(o => [o.id, o]));
+    const ids = [...new Set([...Object.keys(G), ...Object.keys(ttlS).filter(id => okS.has(id)), ...P.sucs.map(o => o.id)])];
+    const fin = o => ({ ...o, ttl: o.ttl || 0, pSr: o.ttl ? o.sr / o.ttl : null, pRt: o.ca ? o.rt / o.ca : null });
+    const rows = ids.map(id => { const g = G[id] || blank(id), a = ncS[id] || { ven: 0, nc: 0 }; return fin({ ...g, ttl: ttlS[id] || 0, ven: a.ven, nc: a.nc, pNc: a.ven ? a.nc / a.ven : null, diasP: a.nd ? a.dias / a.nd : null }); });
+    const TT = fin(rows.reduce((t, r) => { for (const k of ['ca', 'rt', 'sr', 'ttl']) t[k] += r[k]; t.L.push(...r.L); return t; }, { ...blank('Total'), ttl: 0 }));
+    Object.assign(TT, { ven: T.ven, nc: T.nc, pNc: T.pNc, diasP: T.diasP });
+    const PC = window.__perCa || null, lkC = (id, k, v, col) => v ? `<a href="#" class="pca" data-id="${esc(id)}" data-k="${k}" style="color:${col || 'inherit'};text-decoration:underline dotted;${PC && PC.id === id && PC.k === k ? 'outline:2px solid var(--s-line);outline-offset:2px;' : ''}">${fInt(v)}</a>` : '<span class="muted">0</span>';
+    const pSrT = TT.pSr;
+    sortTable($('perSuc'), 'persuc2', [{ k: 'id', t: 'Sucursal', l: 1, f: r => r.id === 'Total' ? '<b>Total</b>' : `<b>${esc(r.id)}</b>` },
+      { k: 'ca', t: '<span title="Oportunidades que llegaron a Centralización o más (venta abierta o facturada) y quedaron en Cancelado, por fecha en que se detectó la cancelación">Ventas canceladas</span>', f: r => `<b>${lkC('s:' + r.id, 'ca', r.ca)}</b>` },
+      { k: 'rt', t: '<span title="El mismo cliente volvió a abrir un contrato con la misma patente">Se volvieron a tomar</span>', f: r => lkC('s:' + r.id, 'rt', r.rt, 'var(--good)') },
+      { k: 'pRt', t: '% retomadas', f: r => fPct(r.pRt) || '—' },
+      { k: 'sr', t: 'Canceladas sin retomar', f: r => `<b>${lkC('s:' + r.id, 'sr', r.sr, 'var(--bad)')}</b>` },
+      { k: 'ttl', t: '<span title="Mes en curso: Venta TTL del dashboard (facturados + abiertos − NC); meses cerrados: facturadas netas de NC">Venta TTL</span>', f: r => fInt(r.ttl) },
+      { k: 'pSr', t: '<span title="Canceladas sin retomar ÷ Venta TTL del período">% sin retomar s/ venta</span>', f: r => `<b style="color:${r.pSr != null && pSrT != null && r.pSr > pSrT ? 'var(--bad)' : 'inherit'}">${fPct(r.pSr) || '—'}</b>` },
+      { k: 'nc', t: 'Notas de crédito', f: r => fInt(r.nc) }, { k: 'pNc', t: '% NC', f: r => `<b style="color:${r.pNc > (T.pNc || 0) ? 'var(--bad)' : 'inherit'}">${fPct(r.pNc) || '—'}</b>` },
+      { k: 'diasP', t: 'Días a la NC', f: r => r.diasP == null ? '—' : fInt(r.diasP) }], rows, TT, { k: 'sr', asc: false },
       { click: id => { perSel = perSel === id ? null : id; renderPer(); } });
     $('perSuc').querySelectorAll('tr.clk').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === perSel));
-    const resp = (E.resp || []).filter(o => o.n >= 10 && (!perSel || (o.suc && o.suc[perSel])));
-    sortTable($('perResp'), 'perresp', [{ k: 'id', t: 'Responsable', l: 1, f: r => esc(r.id) }, { k: 'ciudad', t: 'Ciudad', l: 1, f: r => esc(r.ciudad || '') },
-      { k: 'n', t: 'Oport. creadas', f: r => fInt(r.n) }, { k: 'can', t: 'Canceladas', f: r => fInt(r.can) }, { k: 'canc', t: '% cancel.', f: r => `<b style="color:${r.canc > E.T.canc ? 'var(--bad)' : 'inherit'}">${fPct(r.canc)}</b>` },
-      { k: 'ven', t: 'Ventas', f: r => fInt(r.ven) }, { k: 'conv', t: 'Conversión', f: r => fPct(r.conv) }], resp, null, { k: 'canc', asc: false });
+    $('perSucNote').textContent = `${perLabel(P.P)} · solo oportunidades que llegaron a Centralización de pagos o más (sin cotización ni negociación) y quedaron en Cancelado · se volvió a tomar = mismo cliente con otro contrato de la misma patente · clic en un número para ver las ventas`;
+    { const prev = $('perSuc').onclick; $('perSuc').onclick = e => { const a = e.target.closest('a.pca'); if (!a) return prev && prev(e); e.preventDefault(); e.stopPropagation(); const nv = { id: a.dataset.id, k: a.dataset.k }; window.__perCa = PC && PC.id === nv.id && PC.k === nv.k ? null : nv; renderPer(); }; }
+    $('xKpis').innerHTML = kcard(fInt(TT.ca), `Ventas canceladas · ${fInt(TT.rt)} se volvieron a tomar (${fPct(TT.pRt) || '—'})`, 'Desde Centralización en adelante', TT.ca ? 'var(--bad)' : '') +
+      kcard(fPct(TT.pSr) || '—', `Canceladas sin retomar · ${fInt(TT.sr)} de ${fInt(TT.ttl)} de venta TTL`, 'Pérdida real sobre la venta', TT.pSr > 0.05 ? 'var(--bad)' : '') +
+      kcard(fInt(T.nc), `Notas de crédito · ${fPct(T.pNc) || '—'} de ${fInt(T.ven)} ventas`, '', T.nc ? 'var(--bad)' : '') +
+      kcard(T.diasP == null ? '—' : fInt(T.diasP), 'Días promedio entre venta y NC');
+    { const box = $('perCaBox'); let D = [];
+      if (PC) { const src = PC.id === 's:Total' ? TT.L : PC.id.startsWith('r:') ? ((R[PC.id.slice(2)] || {}).L || []) : ((G[PC.id.slice(2)] || {}).L || []); D = src.filter(c => PC.k === 'ca' ? true : PC.k === 'rt' ? retOk(c) : !retOk(c)); }
+      box.hidden = !D.length;
+      if (D.length) { const fd = k => k ? `${k % 100}-${Math.floor(k / 100) % 100}-${Math.floor(k / 10000)}` : '—';
+        $('perCaT').textContent = `${{ ca: 'Ventas canceladas', rt: 'Se volvieron a tomar', sr: 'Canceladas sin retomar' }[PC.k]} · ${PC.id.slice(2) === 'Total' ? 'todas las sucursales' : PC.id.slice(2)} (${fInt(D.length)})`;
+        sortTable($('perCaDet'), 'percadet', [{ k: 'dk', t: 'Cancelada (detectada)', f: c => fd(c.dk) }, { k: 'ap0', t: 'Apertura', f: c => fd(c.ap0) }, { k: 's', t: 'Sucursal', l: 1, f: c => esc(c.s) }, { k: 'r', t: 'Responsable', l: 1, f: c => esc(c.r || '') },
+          { k: 'cli', t: 'Cliente', l: 1, f: c => esc(c.cli || '') }, { k: 'cr', t: 'RUT', l: 1, f: c => esc(c.cr || '') }, { k: 'pat', t: 'Patente', l: 1, f: c => `<b>${esc(c.pat || '')}</b>` }, { k: 'ma', t: 'Marca', l: 1, f: c => esc(c.ma || '') },
+          { k: 'etPrev', t: 'Etapa antes de cancelar', l: 1, f: c => esc(c.etPrev || '') }, { k: 'ref', t: 'Ref.', l: 1, f: c => esc(c.ref || '') }, { k: 'lp', t: 'Precio lista', f: c => c.lp ? '$' + fInt(Math.round(c.lp)) : '—' },
+          { k: 'rtx', t: 'Retomada', l: 1, v: c => retOk(c) ? 1 : 0, f: c => retOk(c) ? `<span style="color:var(--good)">Sí</span> · ${esc(c.ret.src)} ${esc(c.ret.et || '')}${c.ret.ref ? ' · ref ' + esc(c.ret.ref) : ''}${c.ret.fk ? ' · ' + fd(c.ret.fk) : ''}` : (c.ret ? `<span class="muted">No (otro contrato ${esc(c.ret.pat || '')})</span>` : '<span style="color:var(--bad)">No</span>') }],
+          D, null, { k: 'dk', asc: false }, { onSort: () => renderPer() }); } }
+    const resp = Object.values(R).map(fin).filter(o => !perSel || o.suc[perSel]);
+    sortTable($('perResp'), 'perresp2', [{ k: 'id', t: 'Responsable', l: 1, f: r => esc(r.id) }, { k: 'sucs', t: 'Sucursal', l: 1, v: r => Object.keys(r.suc).join(', '), f: r => esc(Object.keys(r.suc).join(', ')) },
+      { k: 'ca', t: 'Ventas canceladas', f: r => `<b>${lkC('r:' + r.id, 'ca', r.ca)}</b>` }, { k: 'rt', t: 'Se volvieron a tomar', f: r => lkC('r:' + r.id, 'rt', r.rt, 'var(--good)') },
+      { k: 'pRt', t: '% retomadas', f: r => fPct(r.pRt) || '—' }, { k: 'sr', t: 'Canceladas sin retomar', f: r => `<b>${lkC('r:' + r.id, 'sr', r.sr, 'var(--bad)')}</b>` }], resp, null, { k: 'sr', asc: false });
+    $('perResp').onclick = e => { const a = e.target.closest('a.pca'); if (!a) return; e.preventDefault(); const nv = { id: a.dataset.id, k: a.dataset.k }; window.__perCa = PC && PC.id === nv.id && PC.k === nv.k ? null : nv; renderPer(); setTimeout(() => { const b = $('perCaBox'); if (b && !b.hidden) b.scrollIntoView({ block: 'nearest' }); }, 50); };
     const nc = P.nc.filter(r => !perSel || r.s === perSel);
     $('perNcTitle').textContent = `Detalle de notas de crédito · ${perSel || 'todas las sucursales'} (${nc.length})`;
     const fd = k => k ? `${k % 100}-${Math.floor(k / 100) % 100}-${Math.floor(k / 10000)}` : '—';
