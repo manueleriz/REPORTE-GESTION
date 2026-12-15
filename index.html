@@ -911,6 +911,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         <div class="panel" id="d4Panel">
           <div class="panel-h"><h2 id="d4T">Descartes con menos de 4 acciones · tiempo de llegada a descarte</h2><span class="note" id="d4Note"></span><div class="spacer" style="flex:1"></div>
             <div class="seg" id="d4Exp"><button data-g="open">Expandir todo</button><button data-g="close">Contraer todo</button></div></div>
+          <div style="padding:8px 14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">Motivo de descarte (clic para sumar o quitar):</span><div class="seg" id="d4Mot" style="flex-wrap:wrap"></div></div>
           <div class="tbl-wrap" style="max-height:none"><table id="d4Tbl" class="stbl"></table></div>
           <div id="d4DetBox" hidden><div class="panel-h" style="border-top:1px solid var(--line)"><h2 id="d4DetT" style="font-size:13px"></h2><span class="note">Clic de nuevo en el número para cerrar</span></div>
             <div class="tbl-wrap" style="max-height:none"><table id="d4Det" class="stbl"></table></div></div>
@@ -2217,7 +2218,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
             <span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="var(--surface)" stroke="var(--s-evo-mk)" stroke-width="2"/></svg>Período en curso</span>
           </div>
           <div class="spacer" style="flex:1"></div>
-          <label class="chk"><input type="checkbox" id="evoMeta" checked> Mostrar meta</label>
+          <label class="chk"><input type="checkbox" id="evoMeta" checked> Mostrar meta</label><span class="muted" style="font-size:12px">Datos:</span><div class="seg" id="evoLbl" title="Valores que se muestran sobre el gráfico (clic para sumar o quitar)"></div>
           <div class="seg" id="evoYr"></div>
           <div class="seg" id="evoSeg"><button data-g="anio">Año</button><button data-g="trim">Trimestre</button><button data-g="mes" class="on">Mes</button></div>
         </div>
@@ -11405,7 +11406,14 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     const U = [...seen.values()].map(r => ({ ...r, sH: home(r.resp) || r.s })).filter(r => ok.has(r.sH));
     const PM = new Map(); for (const u of [...(MODEL.invAll || []), ...(MODEL.invOtr || []), ...(MODEL.inventario || []), ...(((MODEL.extranet || {}).units) || [])]) { const k = String(u.pat || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k && u.mo) PM.set(k, [u.ma, u.mo, u.an]); }
     const vehOf = r => { const q = PM.get(String(r.pat || '').toUpperCase().replace(/[^A-Z0-9]/g, '')); return { ma: (q && q[0]) || r.marca || '', mo: q ? [q[1], q[2]].filter(Boolean).join(' ') : '' }; };   /* Manuel 27-11: marca y modelo de la patente cotizada (inventario / extranet) */
-    const isD = r => /descart/i.test(r.et || ''), hrs = r => r.fin && r.fin !== BAD && r.fin >= r.ts ? (r.fin - r.ts) / 36e5 : null;
+    /* D4_MOT (Manuel 15-12): segmentador por motivo de descarte */
+    const motOf = r => String(r.mot || '').trim() || 'Sin motivo', isD0 = r => /descart/i.test(r.et || '');
+    if (!D4.mot) D4.mot = new Set();
+    { const cM = {}; U.forEach(r => { if (isD0(r)) cM[motOf(r)] = (cM[motOf(r)] || 0) + 1; }); const ms = Object.keys(cM).sort((a, b) => cM[b] - cM[a] || a.localeCompare(b));
+      for (const k of [...D4.mot]) if (!cM[k]) D4.mot.delete(k);
+      $('d4Mot').innerHTML = `<button data-g="__all" class="${D4.mot.size ? '' : 'on'}">Todos</button>` + ms.map(k => `<button data-g="${esc(k)}" class="${D4.mot.has(k) ? 'on' : ''}">${esc(k)} <span class="muted">(${fInt(cM[k])})</span></button>`).join('');
+      $('d4Mot').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') D4.mot.clear(); else D4.mot.has(g) ? D4.mot.delete(g) : D4.mot.add(g); D4.sel = null; renderDesc4(); }; }
+    const isD = r => isD0(r) && (!D4.mot.size || D4.mot.has(motOf(r))), hrs = r => r.fin && r.fin !== BAD && r.fin >= r.ts ? (r.fin - r.ts) / 36e5 : null;
     const G = {}, blank = id => ({ id, n: 0, d: 0, d4: 0, h: 0, nh: 0, h4: 0, nh4: 0, L: [], V: {} });
     for (const r of U) { const g = G[r.sH] || (G[r.sH] = blank(r.sH)), v = g.V[r.resp] || (g.V[r.resp] = blank(r.resp));
       for (const o of [g, v]) { o.n++; o.L.push(r); if (isD(r)) { o.d++; const h = hrs(r); if (h != null) { o.h += h; o.nh++; } if ((r.act || 0) < 4) { o.d4++; if (h != null) { o.h4 += h; o.nh4++; } } } } }
@@ -11432,7 +11440,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       sortTable($('d4Det'), 'd4det', [{ k: 'sH', t: 'Sucursal', l: 1, f: r => esc(r.sH) }, { k: 'resp', t: 'Ejecutivo', l: 1, f: r => esc(r.resp) }, { k: 'cli', t: 'Cliente', l: 1, f: r => esc(r.cli || '') }, { k: 'rutRaw', t: 'RUT', l: 1, f: r => esc(r.rutRaw || r.rut || '') }, { k: 'pat', t: 'Patente', l: 1, f: r => `<b>${esc(r.pat || '—')}</b>` }, { k: 'maX', t: 'Marca', l: 1, v: r => vehOf(r).ma, f: r => esc(vehOf(r).ma) }, { k: 'moX', t: 'Modelo', l: 1, v: r => vehOf(r).mo, f: r => esc(vehOf(r).mo) },
         { k: 'ori', t: 'Origen', l: 1, f: r => esc(r.ori || '') }, { k: 'ts', t: 'Llegada', f: r => fdt(r.ts) }, { k: 'fin', t: 'Cierre', f: r => fdt(r.fin) }, { k: 'hh', t: 'Llegada → cierre', v: r => hrs(r) ?? -1, f: r => dh(hrs(r)) },
         { k: 'act', t: 'Acciones', f: r => `<b style="color:${(r.act || 0) < 4 ? 'var(--bad)' : 'inherit'}">${fInt(r.act || 0)}</b>` }, { k: 'et', t: 'Etapa', l: 1, f: r => esc(r.et || '') }, { k: 'mot', t: 'Motivo de descarte', l: 1, f: r => esc(r.mot || '') }], D, null, { k: 'act', asc: true }, { onSort: () => renderDesc4() }); }
-    $('d4T').textContent = `Descartes con menos de 4 acciones · tiempo de llegada a descarte · ${MESES[m - 1]} ${y}`;
+    $('d4T').textContent = `Descartes con menos de 4 acciones · tiempo de llegada a descarte · ${MESES[m - 1]} ${y}` + (D4.mot && D4.mot.size ? ` · ${[...D4.mot].join(' + ')}` : '');
     $('d4Note').textContent = `Leads del mes con RUT (gestionables), sin repetidos del mismo cliente asignados al mismo ejecutivo · descartado = etapa Descartado · acciones = columna Actividad · tiempo = fecha de finalización − fecha de creación del lead · ejecutivo en su sucursal de VENDEDORES.xlsx · clic en una sucursal para ver ejecutivos y en un número para ver los leads`;
   }
   function renderLdsFuga() {
@@ -15648,27 +15656,54 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       data.forEach((d, i) => { if (d.meta) run.push([X(i), y(d.meta)]); else flush(); }); flush();
     }
     // tendencia: regresión lineal de los períodos cerrados, proyectada hasta el último período
-    let trendTxt = '';
+    let trendTxt = ''; window.__evoTrend = null;
     { const cl = data.map((d, i) => [i, d.v, d.partial]).filter(p => !p[2]);
       if (cl.length >= 3) { const nn = cl.length, sx = cl.reduce((t, p) => t + p[0], 0), sy = cl.reduce((t, p) => t + p[1], 0), sxx = cl.reduce((t, p) => t + p[0] * p[0], 0), sxy = cl.reduce((t, p) => t + p[0] * p[1], 0);
-        const b = (nn * sxy - sx * sy) / (nn * sxx - sx * sx), a = (sy - b * sx) / nn, i0 = cl[0][0], i1 = n - 1;
+        const b = (nn * sxy - sx * sy) / (nn * sxx - sx * sx), a = (sy - b * sx) / nn, i0 = cl[0][0], i1 = n - 1; window.__evoTrend = { i0, f: k => a + b * k };
         svg += `<line x1="${X(i0)}" y1="${y(Math.max(0, a + b * i0))}" x2="${X(i1)}" y2="${y(Math.max(0, a + b * i1))}" stroke="var(--s-trend)" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
         trendTxt = `${b >= 0 ? '+' : ''}${nf1.format(b)} UU por ${{ mes: 'mes', trim: 'trimestre', anio: 'año' }[evoGran]}`;
         svg += `<text x="${m.l + 6}" y="${m.t - 10}" text-anchor="start" font-size="11.5" font-weight="700" fill="var(--s-trend)" stroke="var(--surface)" stroke-width="4" paint-order="stroke">Tendencia ${trendTxt}</text>`; } }
     // ventas
     const pts = data.map((d, i) => [X(i), y(d.v)]);
+    /* EVO_LBL: etiquetas por columna (ventas, meta, % cumplimiento, tendencia) sin superposición */
+    const EL = window.__evoLbl || (window.__evoLbl = new Set(['v'])), LB = [];
+    { const opts = [['v', 'Ventas'], ['m', 'Meta'], ['c', '% cumplimiento'], ['t', 'Tendencia']];
+      $('evoLbl').innerHTML = `<button data-g="__all" class="${opts.every(o => EL.has(o[0])) ? 'on' : ''}">Todos</button>` + opts.map(([k, l]) => `<button data-g="${k}" class="${EL.has(k) ? 'on' : ''}">${l}</button>`).join('') + `<button data-g="__none" class="${EL.size ? '' : 'on'}">Ninguno</button>`;
+      $('evoLbl').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
+        if (g === '__all') opts.forEach(o => EL.add(o[0])); else if (g === '__none') EL.clear(); else EL.has(g) ? EL.delete(g) : EL.add(g); renderEvo(); }; }
     svg += `<path d="${smoothPath(pts)}" fill="none" stroke="var(--s-evo)" stroke-width="3" stroke-linecap="round"/>`;
     data.forEach((d, i) => {
       const [px, py] = pts[i];
       svg += d.partial
         ? `<rect x="${px - 5.5}" y="${py - 5.5}" width="11" height="11" fill="var(--surface)" stroke="var(--s-evo-mk)" stroke-width="2.5"/>`
         : `<rect x="${px - 5.5}" y="${py - 5.5}" width="11" height="11" fill="var(--s-evo-mk)"/>`;
-      if (!small || d.partial || i === n - 1) {
-        const prev = data[i - 1] ? data[i - 1].v : d.v, next = data[i + 1] ? data[i + 1].v : d.v;
-        const above = d.v >= (prev + next) / 2 || py > base - 30;
-        svg += `<text x="${px}" y="${above ? py - 12 : py + 22}" text-anchor="middle" font-size="12" fill="var(--ink-2)" stroke="var(--surface)" stroke-width="4" paint-order="stroke" class="num">${fInt(d.v)}</text>`;
-      }
+      const prev = data[i - 1] ? data[i - 1].v : d.v, next = data[i + 1] ? data[i + 1].v : d.v;
+      const above = d.v >= (prev + next) / 2 || py > base - 30;
+      if (EL.has('v')) LB.push({ i, x: px, y: above ? py - 12 : py + 18, t: fInt(d.v), c: 'var(--ink)', w: 700, s: 0 });
+      if (EL.has('c') && d.meta) LB.push({ i, x: px, y: above ? py - 26 : py + 32, t: fPct(d.v / d.meta), c: d.v >= d.meta ? 'var(--good)' : 'var(--bad)', w: 700, s: 1 });
+      if (EL.has('m') && showMeta && d.meta) { const my = y(d.meta); LB.push({ i, x: px, y: d.meta >= d.v ? my - 8 : my + 16, t: 'M ' + fInt(d.meta), c: 'var(--s-evo-meta)', w: 600, s: 2 }); }
+      if (EL.has('t') && window.__evoTrend && window.__evoTrend.i0 <= i) { const tv = Math.max(0, window.__evoTrend.f(i)); LB.push({ i, x: px, y: y(tv) + (tv >= d.v ? -8 : 16), t: 'T ' + fInt(tv), c: 'var(--s-trend)', w: 600, s: 3 }); }
     });
+    { const fs = small ? 10.5 : 12, top = m.t + fs, bot = base - 3, wOf = l => String(l.t).length * fs * 0.58 + 4;
+      // obstáculos fijos: marcadores de ventas, rótulo del promedio, de la proyección y título de tendencia
+      const OB = pts.map(([px, py]) => ({ x0: px - 7, x1: px + 7, y0: py - 7, y1: py + 7 }));
+      if (avg != null) OB.push({ x0: W - m.r - 80, x1: W - m.r, y0: y(avg) - 18, y1: y(avg) - 2 });
+      if (jefE) { const jy = y(jefE.v), px = pts[jefE.i][0]; OB.push({ x0: px - 140, x1: px + 10, y0: jy - 10, y1: jy + 9 }); }
+      OB.push({ x0: m.l, x1: m.l + 260, y0: m.t - 24, y1: m.t - 4 });
+      const box = (l, yy) => { const w = wOf(l); return { x0: l.x - w / 2, x1: l.x + w / 2, y0: yy - fs + 1, y1: yy + 2 }; };
+      const hit = (A, B) => A.x0 < B.x1 && B.x0 < A.x1 && A.y0 < B.y1 && B.y0 < A.y1;
+      const placed = [], step = fs + 2;
+      // ventas primero, luego % cumplimiento, meta y tendencia; cada una prueba posiciones alternadas cerca de su punto
+      LB.sort((a, b) => a.s - b.s || a.i - b.i);
+      for (const l of LB) { let ok = null;
+        for (let k = 0; k <= 4 && ok == null; k++) for (const sg of k ? [1, -1] : [0]) {
+          let yy = l.y + sg * k * step; if (yy < top || yy > bot) continue; const B = box(l, yy);
+          if (B.x0 < m.l - 2 || B.x1 > W - m.r + 2) { const sh = B.x0 < m.l - 2 ? m.l - 2 - B.x0 : W - m.r + 2 - B.x1; l.x += sh; }
+          const B2 = box(l, yy); if (!OB.some(o => hit(o, B2)) && !placed.some(o => hit(o.b, B2))) { ok = yy; break; } }
+        if (ok == null) continue;   // sin espacio legible: no se dibuja (pasa el mouse o filtra un año para verlo)
+        l.y = ok; placed.push({ l, b: box(l, ok) }); }
+      for (const { l } of placed) svg += `<text x="${l.x}" y="${l.y}" text-anchor="middle" font-size="${fs}" font-weight="${l.w}" fill="${l.c}" stroke="var(--surface)" stroke-width="4" paint-order="stroke" class="num">${esc(String(l.t))}</text>`;
+      window.__evoLblHidden = LB.length - placed.length; }
     if (jefE) { const [px, py] = pts[jefE.i], jy = y(jefE.v);
       svg += `<line x1="${px}" x2="${px}" y1="${py}" y2="${jy}" stroke="var(--brand-2)" stroke-width="2.5" stroke-dasharray="4 3"/>`;
       svg += `<path d="M${px} ${jy - 8}L${px + 8} ${jy}L${px} ${jy + 8}L${px - 8} ${jy}Z" fill="var(--brand-2)" stroke="var(--surface)" stroke-width="1.5"/>`;
