@@ -4104,16 +4104,21 @@ const CORE = (() => {
   // ---------- Leads de UU en taller todo el mes (Manuel 17-11: TC digital ajustada) ----------
   // UU "en taller todo el mes" = Status Logístico TALLER en TODAS las fotos de inventario del mes hasta el día D y en la última foto anterior al día 1.
   // Leads que se restan = leads de la base lead_* (creados del 1 al día D) cuya patente consultada es una de esas UU, en la sucursal del lead.
-  function leadsTaller(model, f) {
+  function leadsTaller(model, f) {   // TALLER_FL (Manuel 15-12): lead descontado si su UU estaba en TALLER el día que llegó
     const { y, m } = f, D = Math.min(f.d, dim(y, m)), a = K(y, m, 1), b = K(y, m, D), ST = model.invSt || {}, FK = model.invFk || [];
-    const fks = FK.filter(k => k >= a && k <= b), prev = FK.filter(k => k < a).pop(); if (!fks.length) return { hasData: false };
-    const chk = prev ? [prev, ...fks] : fks, slAt = (A, k) => { let v = ''; for (const r of A) { if (r[0] > k) break; v = r[1]; } return v; };
-    const tall = new Set(); for (const [pt, A] of Object.entries(ST)) if (chk.every(k => slAt(A, k) === 'TALLER')) tall.add(pt);
-    const gl = model.gl || {}, bySuc = {}, rows = []; let n = 0;
-    for (const r of gl.rows || []) { if (r.y !== y || r.m !== m || r.d > D || !r.pat || !tall.has(r.pat)) continue;
-      const o = bySuc[r.s] || (bySuc[r.s] = { n: 0, pats: new Set() }); o.n++; o.pats.add(r.pat); n++; rows.push(r); }
+    const fks = FK.filter(k => k >= a && k <= b), prev = FK.filter(k => k < a).pop(); if (!fks.length && !prev) return { hasData: false };
+    const lastFk = FK[FK.length - 1];
+    // estado de la patente a la fecha k (última foto ≤ k) y tramo de TALLER que la contiene
+    const idxAt = (A, k) => { let j = -1; for (let t = 0; t < A.length; t++) { if (A[t][0] > k) break; j = t; } return j; };
+    // invSt guarda solo los cambios de estado: el tramo en TALLER va desde A[j] hasta el cambio siguiente (o sigue a la última foto)
+    const tramo = (A, j) => { const nx = A[j + 1] || null, prevFk = k => { let v = null; for (const x of FK) { if (x >= k) break; v = x; } return v; };
+      return { tIni: A[j][0], tIniAntes: A[j][0] === FK[0], sigue: !nx, tSal: nx ? nx[0] : null, tSalInv: !!(nx && nx[1] === ''), tFin: nx ? prevFk(nx[0]) : lastFk }; };
+    const okS = new Set(model.sucursales.filter(passF(f)).map(s0 => s0.id)), gl = model.gl || {}, bySuc = {}, rows = [], pats = new Set(); let n = 0;
+    for (const r of gl.rows || []) { if (r.y !== y || r.m !== m || r.d > D || !r.pat || !okS.has(r.s)) continue; const A = ST[r.pat]; if (!A || !A.length) continue;
+      const j = idxAt(A, K(r.y, r.m, r.d)); if (j < 0 || A[j][1] !== 'TALLER') continue;
+      const o = bySuc[r.s] || (bySuc[r.s] = { n: 0, pats: new Set() }); o.n++; o.pats.add(r.pat); n++; pats.add(r.pat); rows.push({ ...r, ...tramo(A, j) }); }
     const leadsOk = !!(gl.rows || []).some(r => r.y === y && r.m === m);
-    return { hasData: true, leadsOk, nUU: tall.size, n, rows, desde: chk[0], hasta: fks[fks.length - 1], bySuc: Object.fromEntries(Object.entries(bySuc).map(([k, o]) => [k, { n: o.n, uu: o.pats.size }])) };
+    return { hasData: true, leadsOk, byDate: true, nUU: pats.size, n, rows, lastFk, desde: prev || fks[0], hasta: fks.length ? fks[fks.length - 1] : prev, bySuc: Object.fromEntries(Object.entries(bySuc).map(([k, o]) => [k, { n: o.n, uu: o.pats.size }])) };
   }
 
   function leadsEnTallerSuc(model, f) {
@@ -11627,12 +11632,12 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
       dd: (r, cc, isT) => { const D = isT ? G.sucs.flatMap(o => ltB[o.id] || []) : (ltB[r.id] || []); return { html: ddLeads(D, cols1.length, `Leads recibidos de UU en taller · ${esc(isT ? 'Total' : r.id)}`) }; } });
     sortTable($('ldsTbl2'), 'lds2', cols2, sr, TT, { k: 'la', asc: false }, clk);
     // 2b (Manuel 17-11): TC digital sacando los leads asignados de UU que llevan todo el mes en taller
-    { const LT = CORE.leadsTaller(MODEL, { ...STATE, y: P.cur.y, m: P.cur.m }), kL = k => `${k % 100}-${Math.floor(k / 100) % 100}`;
+    { const LT = CORE.leadsTaller(MODEL, { ...STATE, y: P.cur.y, m: P.cur.m }), kL = k => `${k % 100}-${Math.floor(k / 100) % 100}`, kLy = k => `${k % 100}-${Math.floor(k / 100) % 100}-${Math.floor(k / 10000)}`, kDd = k => Math.round(Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 864e5);
       if (!LT.hasData || !LT.leadsOk) { $('ldsTalNote').textContent = ''; $('ldsTal').innerHTML = `<tbody><tr><td class="muted" style="padding:12px">${!LT.hasData ? 'No hay fotos de inventario (detalle_inventario) de este mes' : 'La base de leads (lead_*.xlsx) no trae leads de este mes: no se puede saber qué leads eran de UU en taller'}</td></tr></tbody>`; }
       else {
         const adj = r => { const x = r.id === 'Total' ? { n: LT.n, uu: Object.values(LT.bySuc).reduce((t, o) => t + o.uu, 0) } : (LT.bySuc[r.id] || { n: 0, uu: 0 }), la2 = Math.max(0, (r.la || 0) - x.n), tc2 = la2 ? (r.vd || 0) / la2 : null;
           return { ...r, lt: x.n, ltu: x.uu, la2, tc2, cum2: tc2 != null && r.meta ? tc2 / r.meta : null, dtc: tc2 != null && r.tc != null ? tc2 - r.tc : null }; };
-        $('ldsTalNote').textContent = `Se restan de los leads asignados los leads (base lead_*) cuya patente consultada estuvo con Status Logístico TALLER en todas las fotos de inventario del ${kL(LT.desde)} al ${kL(LT.hasta)} · ${fInt(LT.nUU)} UU en taller todo el período · TC ajustada = venta digital ÷ (asignados − leads de UU en taller)`;
+        $('ldsTalNote').textContent = `Se restan de los leads asignados los leads (base lead_*) cuya patente consultada estaba con Status Logístico TALLER el día en que llegó el lead (foto de inventario de ese día o la anterior; fotos del ${kL(LT.desde)} al ${kL(LT.hasta)}) · si la UU sale de taller, los leads que llegaron mientras estuvo en taller siguen descontados y los que lleguen después cuentan · ${fInt(LT.n)} leads de ${fInt(LT.nUU)} UU · TC ajustada = venta digital ÷ (asignados − leads de UU en taller)`;
         /* Manuel 30-11: clic en un número = detalle (leads asignados por ejecutivo, leads de UU en taller, venta digital) */
         const TS = window.__ltSel || null, lkT = (r, k, html) => `<a href="#" class="ltc" data-s="${esc(r.id)}" data-k="${k}" style="color:inherit;text-decoration:underline dotted;${TS && TS.s === r.id && TS.k === k ? 'outline:2px solid var(--s-line);outline-offset:2px;' : ''}">${html}</a>`;
         sortTable($('ldsTal'), 'ldsTal', [c0, { k: 'la', t: 'Leads asignados', f: r => r.la ? lkT(r, 'la', `<b>${fInt(r.la)}</b>`) : '0' }, { k: 'lt', t: 'Leads de UU en taller', f: r => r.lt ? lkT(r, 'lt', `<b style="color:var(--warn)">-${fInt(r.lt)}</b> <span class="muted" style="font-size:11px">${fInt(r.ltu)} UU</span>`) : '<span class="muted">0</span>' },
@@ -11649,7 +11654,11 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
             const PM = new Map(); for (const u of [...(MODEL.invAll || []), ...(MODEL.inventario || [])]) { const k = String(u.pat || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k) PM.set(k, u); }
             sortTable($('ldsTalDet'), 'ldstaldet', [{ k: 'pat', t: 'Patente', l: 1, f: r => `<b>${esc(r.pat)}</b>` }, { k: 'mo', t: 'Marca · modelo', l: 1, v: r => { const u = PM.get(r.pat); return u ? u.ma + ' ' + u.mo : r.marca || ''; }, f: r => { const u = PM.get(r.pat); return esc(u ? [u.ma, u.mo, u.an].filter(Boolean).join(' ') : r.marca || ''); } },
               { k: 's', t: 'Sucursal', l: 1, f: r => esc(r.s) }, { k: 'resp', t: 'Ejecutivo', l: 1, f: r => esc(r.resp) }, { k: 'cli', t: 'Cliente', l: 1, f: r => esc(r.cli || '') }, { k: 'rutRaw', t: 'RUT', l: 1, f: r => esc(r.rutRaw || r.rut || '') },
-              { k: 'ts', t: 'Llegada', f: r => fdt(r.ts) }, { k: 'et', t: 'Etapa', l: 1, f: r => esc(r.et || '') }, { k: 'ori', t: 'Origen', l: 1, f: r => esc(r.ori || '') }], D, null, { k: 'pat', asc: true }, { onSort: () => renderLds() }); } }
+              { k: 'ts', t: 'Llegada', f: r => fdt(r.ts) },
+              { k: 'tIni', t: 'En taller desde', f: r => r.tIni ? (r.tIniAntes ? 'antes del ' : '') + kLy(r.tIni) : '—' },
+              { k: 'tFin', t: 'En taller hasta', v: r => r.sigue ? 99999999 : r.tFin, f: r => r.sigue ? `<b style="color:var(--warn)">sigue al ${kLy(LT.lastFk)}</b>` : `${kLy(r.tFin)} <span class="muted" style="font-size:11px">(${r.tSalInv ? 'salió del inventario' : 'fuera de taller'} el ${kLy(r.tSal)})</span>` },
+              { k: 'tDias', t: 'Días en taller', v: r => kDd(r.sigue ? LT.lastFk : r.tSal) - kDd(r.tIni), f: r => (r.tIniAntes ? '≥ ' : '') + fInt(kDd(r.sigue ? LT.lastFk : r.tSal) - kDd(r.tIni)) },
+              { k: 'et', t: 'Etapa', l: 1, f: r => esc(r.et || '') }, { k: 'ori', t: 'Origen', l: 1, f: r => esc(r.ori || '') }], D, null, { k: 'pat', asc: true }, { onSort: () => renderLds() }); } }
         else if (TS.k === 'la') { const nx = n => { const t = new Set(String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/)); return [['carla', 'hernandez'], ['felipe', 'choapa'], ['melannie']].some(w => w.every(x => t.has(x))); }, D = (G.vend || []).filter(o => inS(o.s) && (o.cur.la || 0) > 0 && !nx(o.v)); box.hidden = !D.length;
           if (D.length) { $('ldsTalDetT').textContent = `Leads asignados por ejecutivo · ${TS.s === 'Total' ? 'todas las sucursales' : TS.s} (${fInt(D.reduce((t, o) => t + o.cur.la, 0))})`;
             sortTable($('ldsTalDet'), 'ldstaldet2', [{ k: 's', t: 'Sucursal', l: 1, f: o => esc(o.s) }, { k: 'v', t: 'Ejecutivo', l: 1, f: o => esc(o.v) }, { k: 'la', t: 'Leads asignados', v: o => o.cur.la, f: o => `<b>${fInt(o.cur.la)}</b>` }, { k: 'vd', t: 'Venta digital', v: o => o.cur.vd || 0, f: o => fInt(o.cur.vd || 0) }, { k: 'tc', t: 'TC digital', v: o => o.cur.la ? (o.cur.vd || 0) / o.cur.la : null, f: o => fPct(o.cur.la ? (o.cur.vd || 0) / o.cur.la : null) }], D, null, { k: 'la', asc: false }, { onSort: () => renderLds() }); } }
