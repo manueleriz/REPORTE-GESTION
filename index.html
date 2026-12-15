@@ -6080,7 +6080,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -14773,6 +14773,13 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       for (const c of FNC_ORD) { const es = (F.meta || 0) * ((F.canal[c] || {}).mix || 0) * avC; C[c].es += es; (CS[c][id] || (CS[c][id] = z())).es += es; }
       for (const d of F.dias) { if (d.d > cD || !C[d.c]) continue; const o = C[d.c], q = CS[d.c][id];
         o.le += d.v[0]; o.so += d.v[2]; o.ve += d.v[5]; q.le += d.v[0]; q.so += d.v[2]; q.ve += d.v[5]; } }
+    // FNC_ASC: cartera ASC = RUT únicos de la pestaña ASC (Manuel 15-12)
+    let ascOk = false;
+    try { const base = (MODEL.cartera && MODEL.cartera.asc) || [];
+      if (base.length && C['ASC']) { ascOk = true; const U = new Set(), byS = {};
+        for (const r of base) { const k = r.rut || r.rutRaw; if (!k) continue; const sx = CORE.forumSuc ? CORE.forumSuc(r.suc || '', MODEL.sucursales) : null; const id = sx && sx.id;
+          if (!id || !SS.includes(id)) continue; U.add(k); (byS[id] || (byS[id] = new Set())).add(k); }
+        C['ASC'].le = U.size; for (const id of SS) { const q = CS['ASC'][id] || (CS['ASC'][id] = z()); q.le = byS[id] ? byS[id].size : 0; } } } catch (e) { console.warn('FNC_ASC', e); }
     const pc = v => v == null || !isFinite(v) ? '—' : nf1.format(v * 100) + ' %';
     const bg = 'background:color-mix(in srgb, var(--bad) 12%, transparent);';
     const row = (lbl, o, cls, attr) => { const tr = o.le ? o.ve / o.le : null, tcE = o.le ? o.es / o.le : null, dU = o.ve - o.es, dT = tr != null && tcE != null ? tr - tcE : null;
@@ -14782,7 +14789,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
         `<td class="num" style="border-left:1px solid var(--line);${dU < -0.5 ? bg : ''}"><b class="${dU < -0.5 ? 'neg' : dU > 0.5 ? 'pos' : ''}">${dU >= 0 ? '+' : ''}${nf1.format(dU)}</b></td>` +
         `<td class="num" style="${dT != null && dT < -0.0005 ? bg : ''}"><b class="${dT == null ? '' : dT < -0.0005 ? 'neg' : 'pos'}">${dT == null ? '—' : (dT >= 0 ? '+' : '') + nf1.format(dT * 100) + ' pp'}</b></td></tr>`; };
     let h = `<thead><tr><th rowspan="2" style="text-align:left">Canal</th><th colspan="4">Real · al cierre del ${cD}-${m}</th><th colspan="2" style="border-left:1px solid var(--line)">Esperado (meta a la fecha)</th><th colspan="2" style="border-left:1px solid var(--line)">Diferencia</th></tr>` +
-      `<tr><th title="Columna Leads del funnel de prospección">Cartera (leads)</th><th>Solicitudes</th><th>Ventas</th><th title="Ventas ÷ cartera">% T. cierre</th><th style="border-left:1px solid var(--line)" title="Meta del mes × mix del canal × avance de días hábiles al corte">Ventas esperadas</th><th title="Ventas esperadas ÷ cartera">% TC esperado</th><th style="border-left:1px solid var(--line)">UU</th><th>Tasa</th></tr></thead><tbody>`;
+      `<tr><th title="Columna Leads del funnel de prospección (ASC: RUT únicos de la pestaña ASC)">Cartera (leads)</th><th>Solicitudes</th><th>Ventas</th><th title="Ventas ÷ cartera">% T. cierre</th><th style="border-left:1px solid var(--line)" title="Meta del mes × mix del canal × avance de días hábiles al corte">Ventas esperadas</th><th title="Ventas esperadas ÷ cartera">% TC esperado</th><th style="border-left:1px solid var(--line)">UU</th><th>Tasa</th></tr></thead><tbody>`;
     const T = z();
     for (const c of FNC_ORD) { const o = C[c], op = FNC_OPEN.has(c); for (const k of ['le', 'so', 've', 'es']) T[k] += o[k];
       h += row(`${op ? '▾' : '▸'} <b>${esc((typeof FN_LB !== 'undefined' && FN_LB[c]) || c)}</b>`, o, 'l1 clk', ` data-fnc="${esc(c)}" style="cursor:pointer"`);
@@ -14791,7 +14798,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     $('fnCanTbl').innerHTML = h;
     $('fnCanTbl').onclick = e => { const t = e.target.closest('tr[data-fnc]'); if (!t) return; const k = t.dataset.fnc; FNC_OPEN.has(k) ? FNC_OPEN.delete(k) : FNC_OPEN.add(k); renderFnCanal(FN, SUC, D); };
     $('fnCanT').textContent = `Resumen por canal · ${FNC_SEL.size ? [...FNC_SEL].join(', ') : 'todas las sucursales'} · al cierre del ${cD}-${m}`;
-    $('fnCanNote').textContent = `Corte: cierre del ${cD}-${m}${isCur ? ' (día anterior, igual que el cruce dashboard vs funnel)' : ''} · cartera = columna Leads del funnel de prospección · % T. cierre = ventas ÷ cartera · ventas esperadas = meta del mes × mix del canal × avance de días hábiles al corte (${fPct(avC)}) · % TC esperado = esperadas ÷ cartera · clic en el canal para ver las sucursales`;
+    $('fnCanNote').textContent = `Corte: cierre del ${cD}-${m}${isCur ? ' (día anterior, igual que el cruce dashboard vs funnel)' : ''} · cartera = columna Leads del funnel de prospección${ascOk ? ' (ASC = RUT únicos de la pestaña ASC)' : ''} · % T. cierre = ventas ÷ cartera · ventas esperadas = meta del mes × mix del canal × avance de días hábiles al corte (${fPct(avC)}) · % TC esperado = esperadas ÷ cartera · clic en el canal para ver las sucursales`;
   }
 
   // ================= Animación de gráficos (Manuel 18-11) =================
