@@ -6604,7 +6604,15 @@ const CORE = (() => {
       (bEl || td).after ? (bEl ? bEl.after(btn) : td.appendChild(btn)) : td.appendChild(btn);
     }
   }
+  /*TALLER_FZ*/ const TALLER_FORZADO = { SBHY29: 20261212 };   // Manuel 16-12: sigue en taller aunque el inventario la muestre en sucursal
+  function tallerForzado(M) { if (!M || M.__tfz) return; M.__tfz = 1; const FK = M.invFk || [], last = FK[FK.length - 1];
+    for (const [pat, desde] of Object.entries(TALLER_FORZADO)) {
+      const A = (M.invSt || {})[pat]; if (A && A.length) { const prev = A.filter(x => x[0] <= desde).pop() || A[0], keep = A.filter(x => x[0] < desde);
+        keep.push([desde, 'TALLER', prev[2] || 'DISPONIBLE', prev[1] === 'TALLER' ? prev[3] : (prev[3] || '')]); A.length = 0; A.push(...keep); }
+      for (const u of M.inventario || []) if (u.pat === pat) { u.slInv = u.sl; u.sl = 'TALLER'; u.tfz = desde;
+        if (last) { const dd = Math.round((Date.UTC(Math.floor(last / 1e4), Math.floor(last / 100) % 100 - 1, last % 100) - Date.UTC(Math.floor(desde / 1e4), Math.floor(desde / 100) % 100 - 1, desde % 100)) / 864e5); if (u.dtal == null || u.dtal < dd) u.dtal = dd; } } } }
   function render() {
+    tallerForzado(MODEL_FULL || MODEL); if (MODEL && MODEL !== MODEL_FULL) tallerForzado(MODEL);
     renderFBar();
     try { STATE.caiAvK = JSON.parse(localStorage.getItem('dashCaiAv') || '[]'); } catch { STATE.caiAvK = []; } try { STATE.ncAvK = JSON.parse(localStorage.getItem('dashNcAv') || '[]'); } catch { STATE.ncAvK = []; } delete STATE.caiAv;
     RESULT = CORE.compute(MODEL, STATE);
