@@ -5969,7 +5969,27 @@ const CORE = (() => {
   // Presencia: regiones donde la zona vendió al menos 24 UU en el año (≈ 2 al mes; deja fuera ventas sueltas a otras regiones).
   // Share regiones con presencia = UU ÷ suma de transferencias de esas regiones; si falta el mercado de alguna, el mes queda sin share.
   const AMC_MIN = 24;
+  /*AMC_RM*/ const AMC_RM_C = new WeakMap();
+  function amcRmRemap(model) {
+    const C0 = model.amZRC || {}; if (!Object.keys(C0).length) return model; if (AMC_RM_C.has(C0)) return AMC_RM_C.get(C0);
+    const OLD = 'ZONA REGION METROPOLITANA', isNew = z => /^ZONA RM (PONIENTE|ORIENTE)$/i.test(z), nm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+    const tk = x => nm(x).split(' ').filter(t => t.length >= 3 && !/^(USADOS|OLX|SAIS)$/.test(t));
+    // zona de cada concesionario en noviembre 2026 (o el último mes >= oct-2026)
+    const zN = {}, best = {};
+    for (const [ck, d] of Object.entries(C0)) { const [z, , con] = ck.split('|'); if (!isNew(z)) continue;
+      for (const [k, v] of Object.entries(d)) { if (!v) continue; const sc = +k === 202611 ? 1e9 + v : +k; if (!(best[nm(con)] >= sc)) { best[nm(con)] = sc; zN[nm(con)] = z; } } }
+    const newCons = Object.keys(zN), info = { asig: 0, sinAsig: 0, cons: {} };
+    const zoneOf = con => { const n = nm(con); if (zN[n]) return zN[n]; const A = new Set(tk(con)); let b = null, bs = 0;
+      for (const c of newCons) { const B = new Set(tk(c)); let i = 0; for (const t of A) if (B.has(t)) i++; const j = A.size + B.size - i ? i / (A.size + B.size - i) : 0; if (j > bs) { bs = j; b = c; } }
+      return bs >= 0.5 ? zN[b] : null; };
+    const C2 = {}, Z2 = {};
+    for (const [ck, d] of Object.entries(C0)) { let [z, r, con] = ck.split('|');
+      if (z === OLD) { const z2 = zoneOf(con), u = Object.values(d).reduce((t, v) => t + v, 0); if (z2) { z = z2; info.asig += u; } else info.sinAsig += u; info.cons[con] = z2 || '(sin asignar)'; }
+      const c2 = C2[z + '|' + r + '|' + con] || (C2[z + '|' + r + '|' + con] = {}), zr = (Z2[z] || (Z2[z] = {}))[r] || (Z2[z][r] = {});
+      for (const [k, v] of Object.entries(d)) { c2[k] = (c2[k] || 0) + v; zr[k] = (zr[k] || 0) + v; } }
+    const out = { ...model, amZR: Z2, amZRC: C2, amRmInfo: info }; AMC_RM_C.set(C0, out); return out; }
   function americarShare(model) {
+    model = amcRmRemap(model);
     const Z = model.amZR || {}, S = model.share || {}, MR = S.mreg || {}, NAT = S.nat || {};
     const zones = Object.keys(Z); if (!zones.length) return { hasData: false, why: 'ventas' };
     const yms = new Set(); for (const z of zones) for (const r of Object.keys(Z[z])) for (const k of Object.keys(Z[z][r])) yms.add(+k);
@@ -5994,6 +6014,11 @@ const CORE = (() => {
     const pretty = z => isB2B(z) ? 'B2B' : z.replace(/^zona\s+/i, '').toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase()).replace('Concepcion', 'Concepción').replace('Region', 'Región');
     const rows = zones.map(z => ({ key: z, name: pretty(z), b2b: isB2B(z), d: build([z]), regs: z === zL ? Object.fromEntries(Object.entries(pres[z]).map(([y, rs]) => [y, rs.map(r => r === 'Bío Bío' ? 'Bío Bío (sólo Los Ángeles)' : r)])) : pres[z] }))
       .sort((a, b) => M.reduce((t, k) => t + b.d[k].uu - a.d[k].uu, 0));
+    const RMZ = zones.filter(z => /^ZONA RM (PONIENTE|ORIENTE)$/i.test(z) || z === 'ZONA REGION METROPOLITANA');
+    if (RMZ.some(z => z !== 'ZONA REGION METROPOLITANA')) { const i0 = rows.findIndex(r => RMZ.includes(r.key)), keep = rows.filter(r => r.key !== 'ZONA REGION METROPOLITANA');
+      const gR = {}; for (const y of years) gR[y] = [...new Set(RMZ.flatMap(z => pres[z][y] || []))].sort();
+      const g = { key: 'G:RM', name: 'Región Metropolitana', b2b: false, d: build(RMZ), regs: gR, grp: RMZ };
+      rows.length = 0; rows.push(...keep); rows.splice(Math.max(0, Math.min(i0, rows.length)), 0, g); }
     const natM = M.filter(k => NAT[k] != null);
     // por región CAVEM (todas las zonas que venden en ella; con o sin B2B): share sobre el mercado de esa región y sobre Chile
     const regAll = [...new Set(zones.flatMap(z => years.flatMap(y => pres[z][y] || [])))];
@@ -6004,7 +6029,7 @@ const CORE = (() => {
     // sucursales de lo elegido: 'TOT' / 'R:TOT' (todas), clave de zona, o 'R:<región>'; b2b = 'con' | 'sin'
     const ZRC = model.amZRC || {};
     const sucursales = (key, b2b) => {
-      const ok = (z, r) => (b2b === 'con' || !isB2B(z)) && (key === 'TOT' || key === 'R:TOT' || (key.startsWith('R:') ? r === key.slice(2) : z === key));
+      const ok = (z, r) => (b2b === 'con' || !isB2B(z)) && (key === 'TOT' || key === 'R:TOT' || (key === 'G:RM' ? RMZ.includes(z) : key.startsWith('R:') ? r === key.slice(2) : z === key));
       const by = {};
       for (const [ck, d] of Object.entries(ZRC)) { const [z, r, con] = ck.split('|'); if (!ok(z, r)) continue;
         const o = by[con] || (by[con] = { name: con, zona: pretty(z), reg: r, d: {} }); for (const [k, v] of Object.entries(d)) o.d[k] = (o.d[k] || 0) + v; }
