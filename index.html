@@ -10416,6 +10416,35 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
   const STR_OPEN = new Set(); let STR_SEL = null;   // STR_SEL: { t: 'o'|'c'|'m', v, l }
   /* STK_D100 (Manuel 15-12): UU con DPS > 100 días, propio o heredado, márgenes con precio contado y CC y con descuento */
   const D100 = { suc: new Set(), org: 'all', da: 5, db: 10 };
+  /*D100_HIDE*/ const d100HGet = () => { try { return new Set(JSON.parse(localStorage.getItem('d100Hide') || '[]')); } catch { return new Set(); } };
+  const d100HSet = H => { try { localStorage.setItem('d100Hide', JSON.stringify([...H])); } catch { } };
+  function d100Hide() {
+    const tb = $('d100Tbl'); if (!tb || !tb.tHead) return; const H = d100HGet(), txt = c => (c.dataset.hl != null ? c.dataset.hl : (c.dataset.hl = c.textContent.replace('✕', '').trim()));
+    // grilla del encabezado: columna lógica de cada celda (rowspan / colspan)
+    const occ = [], keyOf = {}, grpCells = [];
+    [...tb.tHead.rows].forEach((tr, ri) => { let c = 0, base = ''; occ[ri] = occ[ri] || [];
+      for (const th of tr.cells) { while (occ[ri][c]) c++; const cs = +(th.dataset.cs0 || (th.dataset.cs0 = th.colSpan)), rs = th.rowSpan || 1; th.dataset.c0 = c;
+        for (let r = ri; r < ri + rs; r++) { occ[r] = occ[r] || []; for (let k = c; k < c + cs; k++) occ[r][k] = th; }
+        if (cs > 1) grpCells.push(th); else { const up = ri > 0 ? occ[ri - 1][c] : null, t = txt(th), isG = up && up !== th && +up.dataset.cs0 > 1; if (isG && !/^MG/.test(t)) base = t; keyOf[c] = (isG ? txt(up) + ' · ' + (/^MG/.test(t) && base ? base + ' ' : '') : '') + t; }
+        c += cs; } });
+    const hid = c => H.has(keyOf[c]);
+    // botones ✕
+    for (const th of tb.tHead.querySelectorAll('th')) { if (th.querySelector('.hcx')) continue; const c0 = +th.dataset.c0, cs = +th.dataset.cs0, keys = []; for (let k = c0; k < c0 + cs; k++) if (keyOf[k]) keys.push(keyOf[k]);
+      if (!keys.length) continue; txt(th); const b = document.createElement('span'); b.className = 'hcx'; b.textContent = '✕'; b.dataset.hk = JSON.stringify(keys); b.title = cs > 1 ? 'Ocultar estas columnas' : 'Ocultar esta columna';
+      b.style.cssText = 'cursor:pointer;margin-left:4px;font-size:10px;color:var(--ink-3);font-weight:400;opacity:.7'; th.appendChild(b); }
+    // aplicar: cada celda se oculta si todas sus columnas están ocultas; si no, su colspan = columnas visibles
+    const apply = (cell, c0, cs) => { let v = 0; for (let k = c0; k < c0 + cs; k++) if (!hid(k)) v++; cell.style.display = v ? '' : 'none'; if (v && cs > 1) cell.colSpan = v; };
+    for (const th of tb.tHead.querySelectorAll('th')) apply(th, +th.dataset.c0, +th.dataset.cs0);
+    for (const tr of tb.tBodies[0] ? tb.tBodies[0].rows : []) { let c = 0; for (const td of tr.cells) { const cs = +(td.dataset.cs0 || (td.dataset.cs0 = td.colSpan)); apply(td, c, cs); c += cs; } }
+    // barra arriba del cuadro
+    let bar = $('d100Cols'); if (!bar) { bar = document.createElement('div'); bar.id = 'd100Cols'; bar.style.cssText = 'padding:8px 14px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px'; const w = tb.closest('.tbl-wrap'); w.parentNode.insertBefore(bar, w); }
+    const hs = [...H].filter(k => Object.values(keyOf).includes(k));
+    const pills = []; { const done = new Set(); for (const g of grpCells) { const c0 = +g.dataset.c0, ks = []; for (let k = c0; k < c0 + +g.dataset.cs0; k++) if (keyOf[k]) ks.push(keyOf[k]); if (ks.length && ks.every(k => H.has(k))) { pills.push([txt(g), ks]); ks.forEach(k => done.add(k)); } } for (const k of hs) if (!done.has(k)) pills.push([k, [k]]); }
+    bar.innerHTML = `<span class="muted">Columnas: ✕ en el encabezado para ocultar.</span>` + (hs.length ? `<button type="button" data-hall="1" class="btn" style="font-size:11.5px;padding:2px 10px">Mostrar todas (${hs.length} oculta${hs.length === 1 ? '' : 's'})</button>` +
+      pills.map(([l, ks]) => `<button type="button" data-hshow="${esc(JSON.stringify(ks))}" title="Volver a mostrar" style="font-size:11px;padding:1px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer">${esc(l)} ↺</button>`).join('') : '');
+    bar.onclick = e => { const a = e.target.closest('[data-hall]'), b = e.target.closest('[data-hshow]'); if (!a && !b) return; const H2 = d100HGet(); if (a) for (const k of hs) H2.delete(k); else for (const k of JSON.parse(b.dataset.hshow)) H2.delete(k); d100HSet(H2); d100Hide(); };
+    tb.onclick = e => { const x = e.target.closest('.hcx'); if (!x) return; e.stopPropagation(); const H2 = d100HGet(); for (const k of JSON.parse(x.dataset.hk)) H2.add(k); d100HSet(H2); d100Hide(); };
+  }
   function renderD100(sucs) {
     if (!$('d100Tbl')) return;
     const ok = new Set(sucs.map(s => s.id)), ST = MODEL.invSt || {}, FK = MODEL.invFk || [], is = MODEL.invSnap, pN = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -10476,7 +10505,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
     const tot = `<tr class="tot"><td style="text-align:left" colspan="12"><b>Total ${fInt(T.n)} UU</b> <span class="muted" style="font-weight:400">· ${fInt(U.filter(u => u.her).length)} llegadas de otra zona · DPS prom. ${fInt(U.length ? U.reduce((t, u) => t + u.dps, 0) / U.length : 0)}</span></td><td></td>` +
       `<td class="num" style="border-left:2px solid var(--line)">${mm(T.pl)}</td>${mgC(T.mg, T.pl)}<td class="num">${mm(T.cc)}</td>${mgC(T.mgc, T.cc)}` +
       T.D.map(o => `<td class="num" style="border-left:2px solid var(--line)">${mm(o.p)}</td>${mgC(o.m, o.p)}<td class="num">${mm(o.c)}</td>${mgC(o.mc, o.c)}`).join('') + `</tr>`;
-    $('d100Tbl').innerHTML = head + '<tbody>' + (U.length ? body : `<tr><td colspan="${19 + DS.length * 6}" class="muted" style="padding:12px">Sin UU con DPS mayor a 100 días con estos filtros</td></tr>`) + tot + '</tbody>';
+    $('d100Tbl').innerHTML = head + '<tbody>' + (U.length ? body : `<tr><td colspan="${19 + DS.length * 6}" class="muted" style="padding:12px">Sin UU con DPS mayor a 100 días con estos filtros</td></tr>`) + tot + '</tbody>'; try { d100Hide(); } catch (e) { console.warn('d100Hide', e); }
     $('d100T').textContent = `UU con DPS mayor a 100 días · ${fInt(U.length)} UU`;
     $('d100Note').textContent = `Inventario${is ? ' al ' + is.d + '-' + is.m + '-' + is.y : ''} · ingreso = fecha de la foto − DPS · llegada a la zona = primera foto de inventario seguida en sucursales de la zona (fotos desde el ${fd(FK[0])}) · DPS heredado = días que ya tenía al llegar a la zona · costo = costo bruto + otros gastos · MG = precio − costo · precio con descuento redondeado a $10.000`;
   }
