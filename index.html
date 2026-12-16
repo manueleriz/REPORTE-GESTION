@@ -588,8 +588,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       </style>
       <div class="panel"><div class="panel-h"><h2>Focos</h2><span class="note" id="focNote"></span></div>
         <div class="foc-cards" id="focCards"></div></div>
-      <div class="panel"><div class="panel-h"><h2>Focos por sucursal</h2><span class="note">En rojo lo que está bajo la meta · ordenado por cantidad de focos · clic en una celda para ver el detalle</span></div>
-        <div class="tbl-wrap"><table id="focTbl" class="stbl"></table></div></div>
+      <div id="focSecs"></div>
     </div>
     <div id="tabRej" hidden>
       <style>
@@ -15056,23 +15055,54 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       const bad = Object.values(A).filter(o => o[a.k] && o[a.k].bad).sort((p, q) => a.gap(p[a.k]) - a.gap(q[a.k]));
       return `<div class="foc-card" style="border-top:3px solid ${x.bad ? 'var(--bad)' : 'var(--good)'}"><div class="h">${a.t}</div><div class="v" style="color:${x.bad ? 'var(--bad)' : 'var(--good)'}">${a.big(x)}</div><div class="m">${a.sub(x)}</div>` +
         `<div class="f">${bad.length ? `<b style="color:var(--bad)">Foco (${bad.length}):</b> ${bad.slice(0, 4).map(o => `${esc(o.id)} <span class="muted">${a.gl(o[a.k])}</span>`).join(' · ')}${bad.length > 4 ? ` y ${bad.length - 4} más` : ''}` : '<b style="color:var(--good)">Todas las sucursales en meta</b>'}</div></div>`; }).join('');
-    const rows = Object.values(A).map(o => ({ ...o, n: AX.filter(a => o[a.k] && o[a.k].bad).length })).sort((p, q) => q.n - p.n || p.id.localeCompare(q.id, 'es'));
     const det = (a, x, nm) => { if (!x) return 'Sin datos.';
       if (a.k === 'vol') return `${esc(nm)} va en <b>${fInt(x.ttl)}</b> de una meta de ${fInt(x.meta || 0)}; el lineal a hoy es ${fInt(x.lin)} (${x.ttl - x.lin >= 0 ? '+' : ''}${fInt(x.ttl - x.lin)} UU). Al ritmo actual (${f1(x.ritmo)} por día hábil) cierra en <b>${fInt(Math.round(x.pc))}</b>${x.meta ? ` (${pT(x.pc / x.meta)})` : ''}.${x.falt ? ` Faltan ${fInt(x.falt)} UU: necesita ${f1(x.need)} por día hábil.` : ' Ya está en la meta.'}`;
       if (a.k === 'ld') return `${fInt(x.la)} leads asignados y ${fInt(x.vd)} ventas digitales: TC <b>${pT(x.tc)}</b> contra meta ${pT(x.mt)}.${x.falt ? ` Para la meta faltan <b>${fInt(x.falt)} ventas digitales</b>.` : ' Está en la meta.'}`;
       if (a.k === 'cr') return `${fInt(x.uu)} UU facturadas y ${fInt(x.fin)} con crédito: <b>${pT(x.p)}</b> contra meta 60 %.${x.falt ? ` Faltan <b>${fInt(x.falt)} operaciones con crédito</b> sobre lo facturado.` : ' Está en la meta.'}`;
       if (a.k === 'np') return `NPS ${MES3[m - 1]}: <b>${x.enc ? pT(x.nps) : '—'}</b> con ${fInt(x.enc)} encuestas${x.d ? ` y <b>${fInt(x.d)} detractor${x.d === 1 ? '' : 'es'}</b>` : ''}. Año: ${pT(x.npsA)} con ${fInt(x.encA)} encuestas. Meta 80 %.${x.venc ? ` ${fInt(x.venc)} clientes pasaron los 7 días sin contestar.` : ''}`;
       return `${fInt(x.e)} garantías emitidas: ${fInt(x.exc)} Excellence, ${fInt(x.el)} Expert/Light y ${fInt(x.aco)} Acotadas. Upselling <b>${pT(x.up)}</b>, Excellence ${pT(x.ex)}.${x.falt ? ` Faltan <b>${fInt(x.falt)}</b> para la meta (Excellence 35 % o upselling 45 %).` : ' Cumple la meta.'}`; };
-    const tr = (o, tot) => { const key = tot ? '__tot' : o.id;
-      let h = `<tr class="${tot ? 'tot' : 'l2'}"><td style="text-align:left">${tot ? '<b>Total</b>' : `<b>${esc(o.id)}</b>`}</td>` + AX.map(a => { const x = o[a.k], on = FOC_SEL === key + '|' + a.k;
-        return x ? `<td class="num fc${x.bad ? ' bad' : ''}${on ? ' on' : ''}" data-fk="${esc(key + '|' + a.k)}" title="Clic para ver el detalle" style="${x.bad ? 'color:var(--bad)' : ''}">${a.cell(x)}</td>` : '<td class="num muted">—</td>'; }).join('') +
-        `<td class="num">${tot ? '' : o.n ? `<b style="color:var(--bad)">${o.n}</b>` : '<span style="color:var(--good)">0</span>'}</td></tr>`;
-      if (FOC_SEL && FOC_SEL.startsWith(key + '|')) { const a = AX.find(z => z.k === FOC_SEL.slice(key.length + 1)); if (a) h += `<tr class="sub"><td colspan="${AX.length + 2}" style="padding:8px 14px 10px 28px;font-size:13px;line-height:1.5"><b>${a.t}</b> · ${det(a, o[a.k], tot ? 'El total' : o.id)}</td></tr>`; }
-      return h; };
-    const T = { vol: TV, ld: TL, cr: TC, np: TN, gp: TG };
-    $('focTbl').innerHTML = `<thead><tr><th style="text-align:left">Sucursal</th>${AX.map(a => `<th title="Meta: ${a.mt}">${a.t}<span style="display:block;font-size:10.5px;font-weight:400;color:var(--ink-3)">${a.mt}</span></th>`).join('')}<th>Focos</th></tr></thead><tbody>` +
-      rows.map(o => tr(o)).join('') + tr(T, true) + '</tbody>';
-    $('focTbl').onclick = e => { const td = e.target.closest('td[data-fk]'); if (!td) return; FOC_SEL = FOC_SEL === td.dataset.fk ? null : td.dataset.fk; renderFocos(); };
+    /*FOCOS2*/
+    const T = { vol: TV, ld: TL, cr: TC, np: TN, gp: TG }, lista = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1];
+    const lst4 = a => a.length > 4 ? a.slice(0, 4).join(', ') + ` y ${a.length - 4} más` : lista(a), red = v => `<b style="color:var(--bad)">${v}</b>`, num = v => `<td class="num">${v}</td>`;
+    const SEC = {
+      vol: { n: '1 · Volumen', note: 'Venta TTL contra el lineal a hoy (meta × días hábiles transcurridos) · proyección = ritmo actual × días hábiles que quedan',
+        head: ['Venta TTL', 'Meta', 'Lineal a hoy', 'Dif. vs lineal', 'Proy. cierre', '% proy. / meta', 'Faltan p/ meta', 'UU/día necesarias', 'Ritmo actual'],
+        row: x => [`<b>${fInt(x.ttl)}</b>`, fInt(x.meta || 0), fInt(x.lin), red((x.ttl - x.lin >= 0 ? '+' : '') + fInt(x.ttl - x.lin)), fInt(Math.round(x.pc)), x.meta ? pT(x.pc / x.meta) : '—', fInt(x.falt), f1(x.need), f1(x.ritmo)],
+        say: (x, B) => `Vamos en <b>${fInt(x.ttl)} de ${fInt(x.meta)}</b>, ${x.ttl - x.lin >= 0 ? `${fInt(x.ttl - x.lin)} UU sobre` : `<b>${fInt(x.lin - x.ttl)} UU bajo</b>`} el lineal a hoy (${fInt(x.lin)}). Al ritmo actual cerramos en <b>${fInt(Math.round(x.pc))}</b> (${x.meta ? pT(x.pc / x.meta) : '—'} de la meta).` +
+          (B.length ? ` Están bajo el lineal ${lst4(B.map(o => `<b>${esc(o.id)}</b> (${fInt(o.vol.ttl - o.vol.lin)})`))}${B[0].vol.need != null ? `; ${esc(B[0].id)} necesita ${f1(B[0].vol.need)} UU por día hábil y hoy hace ${f1(B[0].vol.ritmo)}` : ''}.` : ' Todas las sucursales van en o sobre el lineal.') },
+      ld: { n: '2 · Leads', note: 'Tasa de cierre digital = ventas digitales ÷ leads asignados (CIERRE DIGITAL) · meta 4,5 %',
+        head: ['Leads asignados', 'Ventas digitales', 'TC', 'Meta', 'Faltan ventas p/ meta'],
+        row: x => [fInt(x.la), fInt(x.vd), red(pT(x.tc)), pT(x.mt), red(fInt(x.falt))],
+        say: (x, B) => `La tasa de cierre digital va en <b>${pT(x.tc)}</b>: ${fInt(x.vd)} ventas de ${fInt(x.la)} leads, contra una meta de ${pT(x.mt)}.` + (x.falt ? ` Para la meta faltan <b>${fInt(x.falt)} ventas digitales</b>.` : '') +
+          (B.length ? ` El foco está en ${lst4(B.map(o => `<b>${esc(o.id)}</b> (${pT(o.ld.tc)}, ${fInt(o.ld.la)} leads)`))}.` : ' Todas las sucursales están en la meta.') },
+      cr: { n: '3 · Penetración de crédito', note: 'UU financiadas ÷ UU facturadas (Quiter, netas de NC) · meta 60 %',
+        head: ['UU facturadas', 'Financiadas', 'Penetración', 'Faltan p/ 60 %'],
+        row: x => [fInt(x.uu), fInt(x.fin), red(pT(x.p)), red(fInt(x.falt))],
+        say: (x, B) => `Crédito está en <b>${pT(x.p)}</b>: ${fInt(x.fin)} financiadas de ${fInt(x.uu)} UU facturadas, contra una meta de 60 %.` + (x.falt ? ` Faltan <b>${fInt(x.falt)} operaciones con crédito</b>.` : '') +
+          (B.length ? ` Bajo la meta: ${lst4(B.map(o => `<b>${esc(o.id)}</b> (${pT(o.cr.p)}${o.cr.falt ? `, faltan ${fInt(o.cr.falt)}` : ''})`))}.` : ' Todas las sucursales están en la meta.') },
+      np: { n: '4 · NPS', note: `NPS de ventas del mes (si la sucursal no tiene encuestas en el mes, se mira el año) · meta 80 %`,
+        head: [`NPS ${MES3[m - 1]}`, `Encuestas ${MES3[m - 1]}`, 'Detractores', 'Vencidas sin encuesta', `NPS ${y}`, `Encuestas ${y}`],
+        row: x => [x.enc ? red(pT(x.nps)) : '—', fInt(x.enc), x.d ? red(fInt(x.d)) : '·', fInt(x.venc), x.enc ? pT(x.npsA) : red(pT(x.npsA)), fInt(x.encA)],
+        say: (x, B) => `El NPS de ${MESES[m - 1]} va en <b>${pT(x.nps)}</b> con ${fInt(x.enc)} encuestas${x.d ? ` y ${fInt(x.d)} detractor${x.d === 1 ? '' : 'es'}` : ''}; en el año, <b>${pT(x.npsA)}</b>.` + (x.venc ? ` Hay ${fInt(x.venc)} clientes que pasaron los 7 días sin contestar.` : '') +
+          (B.length ? ` Bajo el 80 %: ${lst4(B.map(o => `<b>${esc(o.id)}</b> (${pT(o.np.val)}${o.np.enc ? '' : ' en el año'})`))}.` : ' Todas las sucursales están sobre el 80 %.') },
+      gp: { n: '5 · GarantiPlus', note: 'Garantías emitidas del mes · meta: Excellence 35 % o upselling (Excellence + Expert + Light) 45 %',
+        head: ['Emitidas', 'Excellence', 'Expert / Light', 'Acotadas', '% Excellence', '% Upselling', 'Faltan p/ meta'],
+        row: x => [`<b>${fInt(x.e)}</b>`, fInt(x.exc), fInt(x.el), fInt(x.aco), red(pT(x.ex)), red(pT(x.up)), red(fInt(x.falt))],
+        say: (x, B) => `Llevamos <b>${fInt(x.e)} garantías emitidas</b>: ${fInt(x.exc)} Excellence, ${fInt(x.el)} Expert/Light y ${fInt(x.aco)} Acotadas. Upselling <b>${pT(x.up)}</b>, Excellence ${pT(x.ex)}.` + (x.falt ? ` Para la meta faltan <b>${fInt(x.falt)}</b> que debieron ser Excellence o upselling.` : ' Estamos cumpliendo la meta.') +
+          (B.length ? ` No cumplen: ${lst4(B.map(o => `<b>${esc(o.id)}</b> (${pT(o.gp.up)})`))}.` : ' Todas las sucursales cumplen.') } };
+    let H = '';
+    for (const a of AX) { const S = SEC[a.k], x = T[a.k];
+      const B = Object.values(A).filter(o => o[a.k] && o[a.k].bad).sort((p, q) => a.gap(p[a.k]) - a.gap(q[a.k]));
+      H += `<div class="panel"><div class="panel-h"><h2>${S.n}</h2><span class="note">${S.note}</span></div>`;
+      if (!x) { H += `<div class="say">Sin datos para el período.</div></div>`; continue; }
+      H += `<div class="say">${S.say(x, B)}</div>`;
+      if (B.length) H += `<div class="tbl-wrap"><table class="stbl" data-ax="${a.k}"><thead><tr><th style="text-align:left">Sucursal en foco</th>${S.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+        B.map(o => { const on = FOC_SEL === o.id + '|' + a.k; return `<tr class="l2 clk" data-fk="${esc(o.id + '|' + a.k)}" title="Clic para ver el detalle"><td style="text-align:left"><b>${esc(o.id)}</b></td>${S.row(o[a.k]).map(num).join('')}</tr>` +
+          (on ? `<tr class="sub"><td colspan="${S.head.length + 1}" style="padding:8px 14px 10px 28px;font-size:13px;line-height:1.5">${det(a, o[a.k], o.id)}</td></tr>` : ''); }).join('') +
+        `<tr class="tot"><td style="text-align:left"><b>Total</b> <span class="muted" style="font-weight:400;font-size:11px">(todas)</span></td>${S.row(x).map(v => num(String(v).replace(/color:var\(--bad\)/g, x.bad ? 'color:var(--bad)' : 'color:inherit'))).join('')}</tr></tbody></table></div>`;
+      H += '</div>'; }
+    $('focSecs').innerHTML = H;
+    $('focSecs').onclick = e => { const t = e.target.closest('tr[data-fk]'); if (!t) return; FOC_SEL = FOC_SEL === t.dataset.fk ? null : t.dataset.fk; renderFocos(); };
   }
   function renderFoco() {
     const R = RESULT, y = STATE.y, m = STATE.m, D = R.D, av = R.avMes || 0, rest = Math.max(0, R.habRest != null ? R.habRest : R.habT - R.habC), trans = Math.max(0, R.habT - rest);
