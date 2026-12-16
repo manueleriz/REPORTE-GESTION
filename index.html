@@ -6799,8 +6799,8 @@ const CORE = (() => {
     const L = i === 0 ? q.L.filter(r => r.g > 0) : i === 1 ? q.L.filter(r => r.g < 0) : i === 6 ? q.L : [];
     const OP = i === 4 || i === 6 ? q.OP : i === 2 ? q.OP.filter(o => /central/i.test(o.et || '')) : i === 3 ? q.OP.filter(o => /valid/i.test(o.et || '')) : [];
     const t = `${esc(lbl)} · ${RES_DDC[i]} · ${STATE.per ? fPerTxt(STATE) : MESES[STATE.m - 1]} al día ${RESULT.D}: ${i === 6 ? `${fInt(L.reduce((t, r) => t + r.g, 0))} facturadas netas + ${fInt(OP.length)} abiertas` : i < 2 ? `${fInt(L.length)} ${i ? 'notas de crédito' : 'facturas'}` : `${fInt(OP.length)} abiertas`}`;
-    return tfUU(null, cs, L, OP, t) + (i === 1 || i === 6 ? ncAvBlock(sucs, cs) : ''); };
-  /*NC_AV_BTN*/ const ncBadge = (key, sucs) => { const S = new Set(sucs), on = new Set(STATE.ncAvK || []); let n = 0, k1 = 0;
+    return (i === 1 || i === 6 ? ncAvBlock(sucs, cs) : '') + tfUU(null, cs, L, OP, t); };
+  /*NC_AV_BTN*/ const ncBadge = (key, sucs) => { /*NC_AV_OFF*/ return '';  const S = new Set(sucs), on = new Set(STATE.ncAvK || []); let n = 0, k1 = 0;
     for (const [k, r] of CORE.ncPend(MODEL)) if (S.has(r.s) && r.y === STATE.y && r.m === STATE.m && r.d <= RESULT.D) { n++; if (on.has(k)) k1++; }
     if (!n) return ''; const op = RES_DD === key + '|1';
     return ` <button type="button" data-ncopen="${esc(key)}" title="${n} NC sin refacturar${k1 ? ` (${k1} sumada${k1 === 1 ? '' : 's'} al avance)` : ''} · clic para elegir cuáles sumar a la Venta (TTL)" style="font-size:10.5px;line-height:1.2;padding:1px 5px;margin-left:4px;border-radius:5px;cursor:pointer;vertical-align:middle;white-space:nowrap;border:1px solid ${k1 ? 'var(--good)' : 'var(--line)'};background:${op ? 'var(--accent-soft)' : k1 ? 'color-mix(in srgb, var(--good) 14%, transparent)' : 'var(--surface)'};color:${k1 ? 'var(--good)' : 'var(--ink-2, var(--ink))'};font-weight:600">${k1 ? '✓' + k1 + '/' + n : '+' + n} NC</button>`; };
