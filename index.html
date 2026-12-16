@@ -3993,9 +3993,9 @@ const CORE = (() => {
     const P = f.per, L = P.length, isA = (y, m) => y === f.y && m === f.m;
     const parts = P.map(([y, m]) => compute(model, { ...f, per: null, y, m, d: isA(y, m) ? f.d : 31 }));
     const shf = P.map(([y, m]) => { const [y2, m2] = perShift(y, m, L - 1); return compute(model, { ...f, per: null, y: y2, m: m2, d: isA(y, m) ? f.d : 31 }); });
-    const A = parts[parts.length - 1], acc = {}, KS = ['fact', 'nc', 'ab', 'abC', 'abV', 'meta', 'aa', 'pl', 'ds', 'proy', 'facL', 'abCai'];
+    const A = parts[parts.length - 1], acc = {}, KS = ['fact', 'nc', 'ab', 'abC', 'abV', 'meta', 'aa', 'pl', 'ds', 'proy', 'facL', 'abCai', 'abNc'];
     const leaves = R => R.tree.flatMap(z => z.kids.flatMap(c => c.kids));
-    const blankA = () => ({ fact: 0, nc: 0, ab: 0, abC: 0, abV: 0, meta: 0, ma: 0, aa: 0, pl: 0, ds: 0, proy: 0, facL: 0, fMaD: 0, abMa: 0, abCai: 0 }), get = id => acc[id] || (acc[id] = blankA());
+    const blankA = () => ({ fact: 0, nc: 0, ab: 0, abC: 0, abV: 0, meta: 0, ma: 0, aa: 0, pl: 0, ds: 0, proy: 0, facL: 0, fMaD: 0, abMa: 0, abCai: 0, abNc: 0 }), get = id => acc[id] || (acc[id] = blankA());
     for (const R of parts) for (const s of leaves(R)) { const a = get(s.name); for (const k of KS) a[k] += s.v[k] || 0; }
     for (const R of shf) for (const s of leaves(R)) get(s.name).ma += s.v.ma || 0;
     const fin = a => { a.ttl = a.fact + a.ab; a.pAb = a.ttl ? a.ab / a.ttl : null; a.pAbMa = null; a.pAv = a.meta ? a.ttl / a.meta : null;
@@ -4013,6 +4013,13 @@ const CORE = (() => {
     tree.sort((a, b) => b.v.ttl - a.v.ttl);
     return { ...A, tree, total: fin(sum(active.map(s => acc[s.id]))), sucs: active, abMaD: null, per: P, perMa: shf.map(R => R.pm) };
   }
+  /*NC_AV*/ const NCP_C = new WeakMap(), ncPN = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const ncKey = r => 'nc|' + (r.cv || r.lref || '') + '|' + (r.y * 10000 + r.m * 100 + r.d);
+  function ncPend(model) { let M = NCP_C.get(model.sales); if (M) return M; M = new Map(); const pos = new Map(), ab = new Set();
+    for (const q of model.sales) if (q.g > 0) { const p = ncPN((q.x && q.x.pat) || q.pat); if (p.length >= 5) { const k = q.y * 10000 + q.m * 100 + q.d; if (!(pos.get(p) >= k)) pos.set(p, k); } }
+    for (const o of model.opps || []) { const p = ncPN(o.pat); if (p.length >= 5) ab.add(p); }
+    for (const r of model.sales) if (r.g < 0) { const p = ncPN((r.x && r.x.pat) || r.pat), k = r.y * 10000 + r.m * 100 + r.d; if (p.length >= 5 && (pos.get(p) >= k || ab.has(p))) continue; M.set(ncKey(r), r); }
+    NCP_C.set(model.sales, M); return M; }
   function compute(model, f) {
     if (perList(f)) return computeMulti(model, f);
     const { y, m } = f;
@@ -4022,7 +4029,7 @@ const CORE = (() => {
     const pass = s => (!f.zona || fIn(f.zona, s.zona)) && (!f.jefe || fIn(f.jefe, s.jefe)) && (!f.ciudad || fIn(f.ciudad, s.ciudad)) && (!f.suc || fIn(f.suc, s.id));
     const sucs = model.sucursales.filter(pass);
     const acc = {};
-    const blank = () => ({ fact: 0, nc: 0, ab: 0, abC: 0, abV: 0, meta: 0, ma: 0, aa: 0, pl: 0, ds: 0, fMaD: 0, abMa: 0, abCai: 0 });
+    const blank = () => ({ fact: 0, nc: 0, ab: 0, abC: 0, abV: 0, meta: 0, ma: 0, aa: 0, pl: 0, ds: 0, fMaD: 0, abMa: 0, abCai: 0, abNc: 0 });
     for (const s of sucs) acc[s.id] = blank();
     for (const r of model.sales) {
       const a = acc[r.s]; if (!a) continue;
@@ -4033,6 +4040,7 @@ const CORE = (() => {
     }
     const OPS = oppsFor(model, y, m), snapMatch = !!OPS;
     if (OPS) for (const o of OPS) { const a = acc[o.s]; if (a) { a.ab++; if (isValid(o.et)) a.abV++; else a.abC++; } }
+    if (f.ncAvK && f.ncAvK.length) { const NP = ncPend(model); for (const kk of f.ncAvK) { const r = NP.get(kk); if (!r || r.y !== y || r.m !== m || r.d > D) continue; const a = acc[r.s]; if (!a) continue; a.ab++; a.abV++; a.abNc++; } }
     /*CAI_AV*//*CAI_AV2*/ if (f.caiAvK && f.caiAvK.length) { const k0 = y * 100 + m, KS0 = new Set(f.caiAvK); for (const c of model.caidas || []) { const a = acc[c.s]; if (!a || Math.floor(c.dk / 100) !== k0 || c.dk % 100 > D || c.refac || c.ret) continue;
       if (!KS0.has([c.ref || '', c.pat || '', c.dk].join('|'))) continue;
       a.ab++; a.abCai++; if (/centralizaci/i.test(c.etPrev || '')) a.abC++; else a.abV++; } }
@@ -6108,7 +6116,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -6580,13 +6588,13 @@ const CORE = (() => {
   }
   function render() {
     renderFBar();
-    try { STATE.caiAvK = JSON.parse(localStorage.getItem('dashCaiAv') || '[]'); } catch { STATE.caiAvK = []; } delete STATE.caiAv;
+    try { STATE.caiAvK = JSON.parse(localStorage.getItem('dashCaiAv') || '[]'); } catch { STATE.caiAvK = []; } try { STATE.ncAvK = JSON.parse(localStorage.getItem('dashNcAv') || '[]'); } catch { STATE.ncAvK = []; } delete STATE.caiAv;
     RESULT = CORE.compute(MODEL, STATE);
     const T = RESULT.total, mes = MESES[STATE.m - 1];
     const MSn = (MODEL.monthSnaps || {})[`${STATE.y}-${STATE.m}`];
     const snap = (MODEL.snap ? `${MODEL.snap.d}-${MODEL.snap.m}-${MODEL.snap.y}` : '—') + (MSn && !(MODEL.snap.y === STATE.y && MODEL.snap.m === STATE.m) ? ` (abiertos de ${MESES[STATE.m - 1].toLowerCase()} al cierre: foto ${MSn.snap.d}-${MSn.snap.m})` : '');
     const md = MODEL.maxDate;
-    $('subtitle').textContent = `Datos al ${md ? `${md.d}-${md.m}-${md.y}` : '—'} · Llaima ${snap} · Día hábil ${RESULT.habC} de ${RESULT.habT}` + (T.abCai ? ` · incluye ${fInt(T.abCai)} venta${T.abCai === 1 ? '' : 's'} cancelada${T.abCai === 1 ? '' : 's'} sumada${T.abCai === 1 ? '' : 's'} al avance` : '');
+    $('subtitle').textContent = `Datos al ${md ? `${md.d}-${md.m}-${md.y}` : '—'} · Llaima ${snap} · Día hábil ${RESULT.habC} de ${RESULT.habT}` + (T.abCai ? ` · incluye ${fInt(T.abCai)} venta${T.abCai === 1 ? '' : 's'} cancelada${T.abCai === 1 ? '' : 's'} sumada${T.abCai === 1 ? '' : 's'} al avance` : '') + (T.abNc ? ` · incluye ${fInt(T.abNc)} NC sin refacturar sumada${T.abNc === 1 ? '' : 's'} al avance` : '');
 
     // KPIs superiores
     const card = (title, target, sub) => {
@@ -6773,7 +6781,15 @@ const CORE = (() => {
     const L = i === 0 ? q.L.filter(r => r.g > 0) : i === 1 ? q.L.filter(r => r.g < 0) : i === 6 ? q.L : [];
     const OP = i === 4 || i === 6 ? q.OP : i === 2 ? q.OP.filter(o => /central/i.test(o.et || '')) : i === 3 ? q.OP.filter(o => /valid/i.test(o.et || '')) : [];
     const t = `${esc(lbl)} · ${RES_DDC[i]} · ${STATE.per ? fPerTxt(STATE) : MESES[STATE.m - 1]} al día ${RESULT.D}: ${i === 6 ? `${fInt(L.reduce((t, r) => t + r.g, 0))} facturadas netas + ${fInt(OP.length)} abiertas` : i < 2 ? `${fInt(L.length)} ${i ? 'notas de crédito' : 'facturas'}` : `${fInt(OP.length)} abiertas`}`;
-    return tfUU(null, cs, L, OP, t); };
+    return tfUU(null, cs, L, OP, t) + (i === 1 || i === 6 ? ncAvBlock(sucs, cs) : ''); };
+  const ncAvBlock = (sucs, cs) => { const S = new Set(sucs), D = RESULT.D, on = new Set(STATE.ncAvK || []);
+    const L = [...CORE.ncPend(MODEL).entries()].filter(([k, r]) => S.has(r.s) && r.y === STATE.y && r.m === STATE.m && r.d <= D).sort((a, b) => a[1].s.localeCompare(b[1].s) || a[1].d - b[1].d);
+    if (!L.length) return '';
+    const VN = MODEL.vendedores || {}, vn = MODEL.vendNames || {}, nS = L.filter(([k]) => on.has(k)).length;
+    return `<tr class="sub"><td colspan="${cs}" style="padding:6px 10px 10px 40px"><div style="font-weight:700;margin:2px 0 6px">NC aún sin refacturar (${fInt(L.length)})${nS ? ` · <span style="color:var(--good)">${fInt(nS)} sumada${nS === 1 ? '' : 's'} al avance</span>` : ''} <span class="muted" style="font-weight:400;font-size:11.5px">sin venta posterior de la misma patente ni oportunidad abierta en Llaima · ➕ Sumar la agrega a la Venta (TTL) como abierta en Validación · queda guardado en este navegador</span></div>` +
+      `<table class="stbl" style="width:auto;font-size:12px"><thead><tr><th style="text-align:left">Sucursal</th><th>Fecha NC</th><th style="text-align:left">Patente</th><th style="text-align:left">Ref. Quiter</th><th style="text-align:left">Cliente</th><th style="text-align:left">Vendedor</th><th>Sumar al avance</th></tr></thead><tbody>` +
+      L.map(([k, r]) => { const x = r.x || {}, sel = on.has(k); return `<tr><td style="text-align:left">${esc(r.s)}</td><td class="num" style="color:var(--bad)"><b>${r.d}-${r.m}</b></td><td style="text-align:left"><b>${esc(x.pat || r.pat || '')}</b></td><td style="text-align:left">${esc(r.cv || r.lref || '')}</td><td style="text-align:left">${esc(x.cli || '')}</td><td style="text-align:left">${esc((VN[r.v] && VN[r.v].nombre) || vn[r.v] || r.r || '')}</td>` +
+        `<td class="num"><button type="button" data-nck="${esc(k)}" title="${sel ? 'Quitar del avance' : 'Sumar esta venta al avance (Venta TTL) mientras no se refactura'}" style="font-size:11.5px;white-space:nowrap;cursor:pointer;border:1px solid ${sel ? 'var(--good)' : 'var(--line)'};border-radius:6px;padding:2px 8px;background:${sel ? 'color-mix(in srgb, var(--good) 14%, transparent)' : 'var(--surface)'};color:${sel ? 'var(--good)' : 'var(--ink)'};font-weight:${sel ? 700 : 500}">${sel ? '✓ Sumada' : '➕ Sumar'}</button></td></tr>`; }).join('') + '</tbody></table></td></tr>'; };
   const resDDCell = (key, i, html) => RES_DDC[i] ? `<span data-rdd="${esc(key + '|' + i)}" class="ddn${RES_DD === key + '|' + i ? ' on' : ''}" title="Clic para ver el detalle">${html}</span>` : html;
   const COLFV = [v => v.fact - v.nc, v => v.nc, v => v.fact, v => v.meta, v => v.meta ? v.fact / v.meta : null, v => v.meta ? v.meta - v.fact : null, v => v.ma, v => v.ma ? v.fact / v.ma - 1 : null, v => v.aa, v => v.aa ? v.fact / v.aa - 1 : null];
   const resOrd = (t, list, get) => { const S = RES_SORT && RES_SORT.t === t ? RES_SORT : null; if (!S || !list) return list || [];
@@ -15926,7 +15942,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
   $('fJefe').onchange = e => { STATE.jefe = e.target.value; STATE.suc = ''; STATE.vend = ''; initFilters(); };
   $('fSuc').onchange = e => { STATE.suc = e.target.value; STATE.vend = ''; initFilters(); };
   $('fVend').onchange = e => { STATE.vend = e.target.value; initFilters(); };
-  $('tbl').onclick = e => { if (resSortClick('tbl', e)) return; { const c = e.target.closest('[data-rdd]'); if (c) { e.stopPropagation(); RES_DD = RES_DD === c.dataset.rdd ? null : c.dataset.rdd; renderTable(); return; } } { const rv = e.target.closest('tr.rvrow.clk[data-vid]'); if (rv) { const k = rv.dataset.vid; RES_VOPEN.has(k) ? RES_VOPEN.delete(k) : RES_VOPEN.add(k); renderTable(); return; } if (e.target.closest('tr.rvdet')) return; } const t = e.target.closest('.tg'); if (!t) { const tr = e.target.closest('tr[data-suc]'); if (tr) { resSel = resSel === tr.dataset.suc ? null : tr.dataset.suc; resVSel = null; renderTable(); } return; } const k = t.dataset.k; expanded.has(k) ? expanded.delete(k) : expanded.add(k); renderTable(); };
+  $('tbl').onclick = e => { { const nb = e.target.closest('button[data-nck]'); if (nb) { e.stopPropagation(); let L0 = []; try { L0 = JSON.parse(localStorage.getItem('dashNcAv') || '[]'); } catch { } const k = nb.dataset.nck; L0 = L0.includes(k) ? L0.filter(x => x !== k) : [...L0, k]; try { localStorage.setItem('dashNcAv', JSON.stringify(L0)); } catch { } const sy = window.scrollY; render(); window.scrollTo(0, sy); return; } } if (resSortClick('tbl', e)) return; { const c = e.target.closest('[data-rdd]'); if (c) { e.stopPropagation(); RES_DD = RES_DD === c.dataset.rdd ? null : c.dataset.rdd; renderTable(); return; } } { const rv = e.target.closest('tr.rvrow.clk[data-vid]'); if (rv) { const k = rv.dataset.vid; RES_VOPEN.has(k) ? RES_VOPEN.delete(k) : RES_VOPEN.add(k); renderTable(); return; } if (e.target.closest('tr.rvdet')) return; } const t = e.target.closest('.tg'); if (!t) { const tr = e.target.closest('tr[data-suc]'); if (tr) { resSel = resSel === tr.dataset.suc ? null : tr.dataset.suc; resVSel = null; renderTable(); } return; } const k = t.dataset.k; expanded.has(k) ? expanded.delete(k) : expanded.add(k); renderTable(); };
   $('btnExpand').onclick = () => { allKeys().forEach(k => expanded.add(k)); renderTable(); };
   $('btnCollapse').onclick = () => { expanded.clear(); renderTable(); };
   // Manuel 17-11: Expandir / Contraer también en los cuadros "sólo facturado" y "Venta facturada · créditos…" (comparten la apertura con el cuadro de arriba)
