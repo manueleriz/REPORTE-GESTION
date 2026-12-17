@@ -8724,12 +8724,12 @@ const CORE = (() => {
       if (c.sub) s += `<text x="${cx}" y="${base + 27}" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">${esc(c.sub)}</text>`; });
     if (line) { const L = line.vals.map((v, i) => v == null ? null : [mg.l + gw * i + gw / 2, v]).filter(Boolean);
       if (L.length) { let lo = Math.min(...L.map(p => p[1])), hi = Math.max(...L.map(p => p[1])); if (hi - lo < 1e-6) { lo -= 0.01; hi += 0.01; }
-        const yL = v => lineBot - (v - lo) / (hi - lo) * (lineBot - lineTop), col = line.col || '#1e293b';
+        const yL = v => lineBot - (v - lo) / (hi - lo) * (lineBot - lineTop), col = 'var(--s-line)';   /*NUE_RES_AMA*/
         if (line.sign && lo < 0 && hi > 0) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${yL(0)}" y2="${yL(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
         // tramos solo entre meses consecutivos con dato
         let seg = []; const segs = []; line.vals.forEach((v, i) => { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([mg.l + gw * i + gw / 2, yL(v)]); }); if (seg.length) segs.push(seg);
-        for (const g of segs) if (g.length > 1) s += `<path d="${smoothPath(g)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
-        for (const [x, v] of L) { const c2 = line.sign ? (v < 0 ? 'var(--bad,#dc2626)' : 'var(--good,#16a34a)') : col;
+        for (const g of segs) if (g.length > 1) s += `<path d="${smoothPath(g)}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+        for (const [x, v] of L) { const c2 = col;
           s += `<circle cx="${x}" cy="${yL(v)}" r="3.6" fill="${c2}"/><text x="${x}" y="${yL(v) - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${c2}" paint-order="stroke" stroke="var(--surface,#fff)" stroke-width="3.5" stroke-linejoin="round">${line.fmt(v)}</text>`; } } }
     box.innerHTML = s + '</svg>';
   }
@@ -8804,7 +8804,7 @@ const CORE = (() => {
           `<tr class="${lvl ? 'l2' : 'l1'}"><td style="text-align:left;${pad};${b}">Var. ${esc(lbl)}</td>${cV}<td class="num">${aY != null && aP ? vP(aY / aP - 1) : ''}</td><td></td></tr>`; };
       const head = `<thead><tr><th style="text-align:left">Inscripciones</th>${MES3.map(m => `<th>${m}</th>`).join('')}<th title="Meses completos del año, comparados con los mismos meses del año anterior">${accL}</th><th>Total año</th></tr></thead>`;
       const noteP = R.P ? ` · * ${MES3[R.P.ym % 100 - 1]} ${Math.floor(R.P.ym / 100)} parcial (RVM al día ${R.P.D}), sin variación` : '';
-      const legBL = (a, b2, ln) => `<span><i style="background:#a3adb8"></i>${a}</span><span><i style="background:var(--s-meta,#1d4ed8)"></i>${b2}</span>` + (ln ? `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="#1e293b" stroke-width="2.5"/></svg>${ln}</span>` : '');
+      const legBL = (a, b2, ln) => `<span><i style="background:#a3adb8"></i>${a}</span><span><i style="background:var(--s-meta,#1d4ed8)"></i>${b2}</span>` + (ln ? `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="var(--s-line)" stroke-width="2.5"/></svg>${ln}</span>` : '');
       const zTot = ks => k => { let t = 0; for (const r of ks) { const v = R.zon(r, k); if (v == null) return null; t += v; } return t; };
       const selTot = zTot(R.RK);
       const marB = R.brands, bSel = NXI_B && (NXI_B === '__all' || marB.includes(NXI_B)) ? NXI_B : (marB[0] || '__all');
