@@ -1484,7 +1484,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       <div class="panel" id="nueEmpty" hidden><div style="padding:24px" class="muted">Para la vertical de nuevos deja en la carpeta (08 NUEVOS) el archivo <b>ANAC NUEVOS.xlsx</b> (mercado, regiones y marcas) y los archivos <b>detalle_ventas_*.csv</b> (ventas propias).</div></div>
       <div id="nueBody">
         <div class="panel" id="nueMesP" style="padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Período de la vista:</b><div class="seg" id="nueYr"></div><div class="seg" id="nueMes" style="flex-wrap:wrap"></div><span class="note" id="nueMesNote"></span>
-          <span style="flex-basis:100%;height:0"></span><b style="font-size:13px">Regiones:</b><div class="seg" id="nueRegF" style="flex-wrap:wrap"></div><span class="note" id="nueRegFN"></span></div>
+          <span style="flex-basis:100%;height:0"></span><b style="font-size:13px">Zonas:</b><div class="seg" id="nueZonF" style="flex-wrap:wrap"></div><span style="flex-basis:100%;height:0"></span><b style="font-size:13px">Regiones:</b><div class="seg" id="nueRegF" style="flex-wrap:wrap"></div><span class="note" id="nueRegFN"></span></div>
         <div class="panel" id="nueSubP" style="padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Vista:</b><div class="seg" id="nueSub"></div><span class="note" id="nueSubNote"></span></div>
         <div data-nsub="shr">
           <div class="panel">
@@ -3746,6 +3746,7 @@ const CORE = (() => {
     const amZRC = {};      // y por sucursal: "zona|región|concesionario" → mes
     if (files.anacNuevos || (files.ventasNuevos && files.ventasNuevos.length) || (files.rvm && files.rvm.length)) {
       const regKey = z => { const n = norm(z); return n.includes('angeles') ? 'LA' : n.includes('maule') ? 'MAULE' : n.includes('nuble') ? 'NUBLE' : n.includes('bio') ? 'BIO' : n.includes('higgins') ? 'OH' : null; };
+      /*NUE_ZONAS*/ const regKey2 = z => regKey(z || '') || (() => { const n = norm(String(z || '')); const c = n.includes('ibanez') ? 'Aysén' : regCanon(z); return c ? 'R:' + c : null; })();
       const ymOf = v => { const t = toYMD(v); return t ? t.y * 100 + t.m : null; };
       const mer = {}, zon = { MAULE: {}, NUBLE: {}, BIO: {}, LA: {}, OH: {} }, mar = {}, rvmD = {}, fromRvm = new Set();
       if (files.anacNuevos) {
@@ -3775,8 +3776,8 @@ const CORE = (() => {
             // por día (columna Día): permite comparar el mes en curso contra el mes anterior al mismo día
             const dd = Math.min(31, Math.max(1, num(getCol(r, 'Día')) || 1)), RD = rvmF[k] || (rvmF[k] = { D: 0, m: new Array(32).fill(0), z: {}, b: {}, rb: {}, rc: {}, rs: {}, rcb: {}, rsb: {} });
             RD.D = Math.max(RD.D, dd); RD.m[dd] += c;
-            const com = norm(getCol(r, 'Comuna Adquirente') || ''), rk = LA_COM.has(com) ? 'LA' : regKey(getCol(r, 'Región Adquirente') || '');
-            if (rk && !(rk === 'LA' && !LA_COM.has(com))) { tz[rk][k] = (tz[rk][k] || 0) + c; (RD.z[rk] || (RD.z[rk] = new Array(32).fill(0)))[dd] += c;
+            const com = norm(getCol(r, 'Comuna Adquirente') || ''), rk = LA_COM.has(com) ? 'LA' : regKey2(getCol(r, 'Región Adquirente') || '');
+            if (rk && !(rk === 'LA' && !LA_COM.has(com))) { if (!tz[rk]) tz[rk] = {}; tz[rk][k] = (tz[rk][k] || 0) + c; (RD.z[rk] || (RD.z[rk] = new Array(32).fill(0)))[dd] += c;
               // detalle por región (Manuel 07-12): marca (homologada a la venta), comuna del comprador y segmento
               const bx0 = String(getCol(r, 'Marca') || '').trim().toUpperCase(), bx = RVM_MN[bx0] || bx0 || 'SIN MARCA', cx = String(getCol(r, 'Comuna Adquirente') || '').trim().toUpperCase() || 'SIN COMUNA', sx = String(getCol(r, 'Descripción Segmento') || '').trim() || 'Sin segmento';
               const ad = (o, a, b2) => { const q = o[a] || (o[a] = {}); q[b2] = (q[b2] || 0) + c; };
@@ -3795,7 +3796,7 @@ const CORE = (() => {
         for (const k of ks) {
           rvmD[k] = p.rvmF[k];
           if (mer[k] == null) { mer[k] = p.tm[k]; used.push('mercado'); fromRvm.add(+k); }
-          for (const z of Object.keys(p.tz)) if (zon[z][k] == null) { zon[z][k] = p.tz[z][k] || 0; if (!used.includes('zonas')) used.push('zonas'); }
+          for (const z of Object.keys(p.tz)) if ((zon[z] || (zon[z] = {}))[k] == null) { zon[z][k] = p.tz[z][k] || 0; if (!used.includes('zonas')) used.push('zonas'); }
           if (!Object.values(mar).some(o => o[k] != null)) { for (const b of Object.keys(p.tb)) if (p.tb[b][k] != null) (mar[b] || (mar[b] = {}))[k] = p.tb[b][k]; used.push('marcas'); }
         }
         warnings.push(`Nuevos · RVM ${p.name}: ${ks.length ? ks.map(k => `${k} al día ${p.rvmF[k].D}`).join(', ') : 'sin meses usados (hay un RVM más completo)'}${used.length ? ' → completa ' + [...new Set(used)].join(', ') : ks.length ? ' → ANAC ya tiene esos meses' : ''}`);
@@ -3819,8 +3820,9 @@ const CORE = (() => {
             continue;
           }
           const con = String(getCol(r, 'Concesionario') || '').trim(), rg0 = String(getCol(r, 'Región') || '').trim(), cn = norm(con);
-          let reg = cn.includes('los angeles') ? 'LA' : regKey(rg0);
+          let reg = cn.includes('los angeles') ? 'LA' : regKey2(rg0);
           if (!reg && cn.includes('clinica')) reg = 'BIO';
+          if (!reg && !/longitudinal|concep/i.test(String(getCol(r, 'Zona') || ''))) { const cr = cityReg(cn); if (cr) reg = regKey2(cr); }   /*NUE_ZONAS*/
           const city = reg === 'LA' ? 'Los Ángeles' : reg === 'NUBLE' ? 'Chillán' : reg === 'BIO' ? 'Concepción' : reg === 'OH' ? 'Rancagua' : reg === 'MAULE' ? (cn.includes('curico') ? 'Curicó' : cn.includes('linares') ? 'Linares' : 'Talca') : '';
           const m0 = String(getCol(r, 'Marca') || '').trim().toUpperCase(), marca = MARCA_N[m0] || m0;
           const ff = toYMD(getCol(r, 'Fecha Fact.')), fa = toYMD(getCol(r, 'Fecha Apert.')), st = String(getCol(r, 'Estado') || '').trim().toUpperCase();
@@ -5227,6 +5229,13 @@ const CORE = (() => {
   // ---------- Vertical NUEVOS: share por región, marcas y UU potenciales ----------
   const NREG = [['MAULE', 'Maule'], ['NUBLE', 'Ñuble'], ['BIO', 'Bío Bío'], ['LA', 'Los Ángeles'], ['OH', "O'Higgins"]];   // zonas (O'Higgins = Rancagua, solo sin filtro de zona)
   const NREG_Z = { MAULE: 'Longitudinal', NUBLE: 'Longitudinal', LA: 'Longitudinal', BIO: 'CONCEPCION', OH: 'RANCAGUA' };
+  /*NUE_ZONAS*/ const NUE_ZX = { 'Metropolitana': 'Metropolitana', 'Valparaíso': 'Metropolitana', 'Araucanía': 'Temuco - Valdivia', 'Los Ríos': 'Temuco - Valdivia', 'Los Lagos': 'Sur' };
+  const nueZonaOf = k => String(k).startsWith('R:') ? (NUE_ZX[k.slice(2)] || 'Otras regiones') : NREG_Z[k];
+  const nueRegsAll = N => [...NREG, ...Object.keys((N && N.zon) || {}).filter(k => k.startsWith('R:')).sort((a, b) => a.localeCompare(b, 'es')).map(k => [k, k.slice(2)])];
+  // zonas para el segmentador: [nombre, claves de región]
+  const nueZonas = N => { const X = nueRegsAll(N).filter(([k]) => k.startsWith('R:')), G = {}; for (const [k] of X) (G[nueZonaOf(k)] || (G[nueZonaOf(k)] = [])).push(k);
+    const ord = ['Metropolitana', 'Temuco - Valdivia', 'Sur', 'Otras regiones'];
+    return [['Longitudinal', ['MAULE', 'NUBLE', 'LA']], ['Concepción', ['BIO']], ["Rancagua (O'Higgins)", ['OH']], ...ord.filter(z => G[z]).map(z => [z, G[z]])]; };
   // corte a la misma fecha (definición de Manuel, 15-10): el mes en curso viene del RVM hasta el día D; por defecto nuestras ventas también se cortan al día D
   // (f.nueCorte = 'hoy' → ventas a hoy). Para comparar con el mes anterior se usa el RVM y nuestras ventas de ese mes hasta el mismo día D.
   const nueBOk = f => { const BF = f && f.nueMarca && !['NUESTRAS', 'TOTAL'].includes(f.nueMarca) ? f.nueMarca : null; if (!BF) return null;
@@ -5246,7 +5255,7 @@ const CORE = (() => {
   function nuevosAnalisis(model, f) {
     const N = model.nuevos; if (!N) return { hasData: false };
     const CUT = nueCut(N, f);
-    const RSEL = nueRegSel(f), regs = NREG.filter(([k]) => RSEL ? RSEL.has(k) : (!f.zona || norm(NREG_Z[k]) === norm(f.zona)));
+    const NRX = nueRegsAll(N), RSEL = nueRegSel(f), regs = NRX.filter(([k]) => RSEL ? RSEL.has(k) : f.zona ? norm(nueZonaOf(k)) === norm(f.zona) : !k.startsWith('R:'));
     const RK = regs.map(r => r[0]);
     const prev = x => x % 100 === 1 ? x - 89 : x - 1, py = x => x - 100;
     const okYM = Object.keys(N.mer).map(Number).filter(k => NREG.every(([r]) => N.zon[r][k] != null)).sort((a, b) => a - b);
@@ -5273,7 +5282,7 @@ const CORE = (() => {
       ytd: aggS(ks, ytdK(ref)), ytdA: aggS(ks, ytdK(ref).map(py)) });
     const regRows = ref ? regs.map(([k, n]) => regRow(n, [k])) : [];
     const tot = ref ? regRow('Total zonas', RK) : null;
-    const evo = okYM.map(k => { const o = { ym: k, y: Math.floor(k / 100), m: k % 100, nat: N.mer[k] }; for (const [r] of NREG) o[r] = { uu: uu([r], k), mkt: mk(r, k), s: shr([r], k) }; o.TOT = { uu: uu(RK, k), mkt: mkt(RK, k), s: shr(RK, k) }; return o; });
+    const evo = okYM.map(k => { const o = { ym: k, y: Math.floor(k / 100), m: k % 100, nat: N.mer[k] }; for (const [r] of NRX) o[r] = { uu: uu([r], k), mkt: mk(r, k), s: shr([r], k) }; o.TOT = { uu: uu(RK, k), mkt: mkt(RK, k), s: shr(RK, k) }; return o; });
     // marcas: share nacional
     const natS = (b, k) => N.mer[k] && N.mar[b] && N.mar[b][k] != null ? N.mar[b][k] / N.mer[k] : null;
     const aggNat = (b, list) => { let a = 0, t = 0; for (const k of list) { if (!N.mer[k]) return null; a += (N.mar[b] || {})[k] || 0; t += N.mer[k]; } return t ? a / t : null; };
@@ -5357,7 +5366,7 @@ const CORE = (() => {
   const NREG_ALL = [['MAULE', 'Maule'], ['NUBLE', 'Ñuble'], ['BIO', 'Bío Bío'], ['LA', 'Los Ángeles'], ['OH', "O'Higgins"]];
   const NREG_ZA = { MAULE: 'Longitudinal', NUBLE: 'Longitudinal', LA: 'Longitudinal', BIO: 'CONCEPCION', OH: 'Longitudinal' };   // Rancagua (O'Higgins) en Zona Longitudinal, como en detalle_ventas (Manuel, 13-10)
   const nueRegSel = f => Array.isArray(f.nueRegs) && f.nueRegs.length ? new Set(f.nueRegs) : null;   // regiones elegidas en Nuevos (Manuel 07-12)
-  const nRegOk = f => new Set(NREG_ALL.map(r => r[0]).filter(k => !f.zona || norm(NREG_ZA[k]) === norm(f.zona)));
+  const nRegOk = (f, N) => new Set([...NREG_ALL, ...(N ? nueRegsAll(N).slice(NREG.length) : [])].map(r => r[0]).filter(k => k.startsWith('R:') ? !!f.zona && norm(nueZonaOf(k)) === norm(f.zona) : (!f.zona || norm(NREG_ZA[k]) === norm(f.zona))));
   function vppNuevos(model, f, flt) {   // flt (opcional, Manuel 19-10): { ciu: Set de ciudades, mar: Set de marcas } · vacío = todas
     const N = model.nuevos, V = (N && N.vpp) || [];
     if (!V.length) return { hasData: false };
@@ -5431,7 +5440,7 @@ const CORE = (() => {
     const CUT = nueCut(N, f);
     gran = PER_LBL[gran] ? gran : 'mes';
     const REP = new Set(NUEVOS_MARCAS), grp = b => REP.has(b) ? b : 'OTRAS';
-    const okR = RSEL || nRegOk(f);
+    const okR = RSEL || nRegOk(f, N);
     const months = Object.keys(N.mer).map(Number).filter(k => Object.values(N.mar).some(o => o[k] != null)).sort((a, b) => a - b);
     if (!months.length) return { hasData: false };
     const MK = {}, OUR = {}, add = (O, b, k, v) => { const o = O[b] || (O[b] = {}); o[k] = (o[k] || 0) + v; };
@@ -5454,7 +5463,7 @@ const CORE = (() => {
     const potOf = (bs, ks) => { let t = 0; for (const b of bs) for (const q of Object.values(POT[b] || {})) for (const k of ks) t += q[k] || 0; return t; };
     // venta por concesionario (grupo de marca) para el detalle
     const OC = {}; for (const v of N.ventas) if (v.cuenta && v.reg && okR.has(v.reg) && v.ym && CUT.vOk(v)) { const g = grp(marcaC(v.marca)); const o = OC[g] || (OC[g] = {}); const q = o[v.con] || (o[v.con] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; }
-    const RNm = Object.fromEntries(NREG_ALL);
+    const RNm = Object.fromEntries([...NREG_ALL, ...nueRegsAll(N).slice(NREG.length)]);
     const kidsOf = (bs, ks, b, bA, kp, bP) => { const L = {}; const aa = ks.map(k => k - 100);
       const nw = con => L[con] || (L[con] = { con, reg: RNm[conReg[con]] || '', nos: 0, nosA: 0, nosP: 0, pot: 0 });
       for (const g of bs) { for (const [con, q] of Object.entries(OC[g] || {})) { const o = nw(con); for (const k of ks) o.nos += q[k] || 0; for (const k of aa) o.nosA += q[k] || 0; for (const k of kp || []) o.nosP += q[k] || 0; }
@@ -6169,7 +6178,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { npsPromotores, ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { nueRegsAll, nueZonaOf, nueZonas, npsPromotores, ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -8674,6 +8683,8 @@ const CORE = (() => {
   // ---------- Nuevos · rediseño 07-12 (sub-pestañas, share por región, mercado, mapa de calor de marcas, comunas) ----------
   let NX_SUB = 'shr', NX_PER = 'mes', NX_COMR = null; const NX_DD = {}; const NX_OPEN = new Set();
   const NX_COL = { BIO: '#2563eb', LA: '#0d9488', MAULE: '#ea580c', NUBLE: '#7c3aed', OH: '#7f7f7f', TOT: '#1e293b' };
+  /*NUE_ZONAS*/ ['Metropolitana', 'Valparaíso', 'Araucanía', 'Los Ríos', 'Los Lagos', 'Coquimbo', 'Antofagasta', 'Tarapacá', 'Atacama', 'Arica y Parinacota', 'Magallanes', 'Aysén', "O'Higgins", 'Maule', 'Ñuble', 'Bío Bío']
+    .forEach((r, i) => { NX_COL['R:' + r] = ['#dc2626', '#ca8a04', '#16a34a', '#0891b2', '#9333ea', '#be185d', '#65a30d', '#b45309', '#4f46e5', '#0f766e', '#a21caf', '#475569'][i % 12]; });
   const NX_MN = { 'KIA MOTORS': 'KIA', 'SSANGYONG': 'KGM', 'SSANGYONG-KGM': 'KGM', 'GAC': 'GAC MOTOR', 'DONGFENG': 'DFM | DONGFENG', 'DFM': 'DFM | DONGFENG', 'DONG FENG': 'DFM | DONGFENG', 'OMODA': 'OMODA | JAECOO', 'JAECOO': 'OMODA | JAECOO' };
   function renderNueX(X) {
     const N = MODEL.nuevos || {}, RV = N.rvmD || {}, regs = X.regs, RK = regs.map(r => r[0]), RN = Object.fromEntries(regs);
@@ -8681,14 +8692,17 @@ const CORE = (() => {
     const sm = t => `<span class="muted" style="font-size:10.5px;font-weight:400">${t}</span>`;
     const fP = v => v == null || !isFinite(v) ? '—' : nf1.format(v * 100) + '%';
     // filtro de regiones (selección múltiple; Bío Bío y Los Ángeles separados). Vacío = según el filtro Zona
-    { const ALLR = [['MAULE', 'Maule'], ['NUBLE', 'Ñuble'], ['BIO', 'Bío Bío'], ['LA', 'Los Ángeles'], ['OH', "O'Higgins"]], sel = Array.isArray(STATE.nueRegs) && STATE.nueRegs.length ? new Set(STATE.nueRegs) : null;
+    { const ALLR = CORE.nueRegsAll(N), sel = Array.isArray(STATE.nueRegs) && STATE.nueRegs.length ? new Set(STATE.nueRegs) : null;
       $('nueRegF').innerHTML = `<button data-g="__z" class="${sel ? '' : 'on'}">Según filtro Zona</button><button data-g="__all" class="${sel && sel.size === ALLR.length ? 'on' : ''}">Todas</button>` +
         ALLR.map(([k, n]) => `<button data-g="${k}" class="${(sel ? sel.has(k) : RK.includes(k)) ? 'on' : ''}"${sel ? '' : ' style="opacity:.75"'}>${n}</button>`).join('');
       $('nueRegFN').textContent = sel ? `${sel.size} ${sel.size === 1 ? 'región elegida' : 'regiones elegidas'} · mandan sobre el filtro Zona en esta pestaña` : (STATE.zona ? `Zona ${STATE.zona}: ${RK.map(k => RN[k]).join(', ')} · clic para elegir regiones` : 'Clic para elegir una o más regiones');
       $('nueRegF').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
         if (g === '__z') STATE.nueRegs = null; else if (g === '__all') STATE.nueRegs = ALLR.map(r => r[0]);
         else { const s = new Set(sel || []); s.has(g) ? s.delete(g) : s.add(g); STATE.nueRegs = s.size ? [...s] : null; }
-        NX_DD.shr = null; renderTab(); }; }
+        NX_DD.shr = null; renderTab(); };
+      /*NUE_ZONAS*/ const ZN = CORE.nueZonas(N), eqS = ks => !!sel && sel.size === ks.length && ks.every(k => sel.has(k));
+      $('nueZonF').innerHTML = ZN.map(([z, ks], i) => `<button data-i="${i}" class="${eqS(ks) || (!sel && ks.length && ks.every(k => RK.includes(k)) && RK.length === ks.length) ? 'on' : ''}" title="${esc(ks.map(k => (ALLR.find(r => r[0] === k) || [k, k])[1]).join(', '))}">${esc(z)}</button>`).join('');
+      $('nueZonF').onclick = e => { const b = e.target.closest('button'); if (!b) return; const ks = ZN[+b.dataset.i][1]; STATE.nueRegs = eqS(ks) ? null : [...ks]; NX_DD.shr = null; renderTab(); }; }
     // sub-pestañas
     const SUBS = [['shr', 'Nuestro share'], ['mer', 'Mercado'], ['mar', 'Marcas'], ['com', 'Comunas'], ['pot', 'UU potenciales']];
     $('nueSub').innerHTML = SUBS.map(([g, l]) => `<button data-g="${g}" class="${g === NX_SUB ? 'on' : ''}">${l}</button>`).join('');
@@ -8747,7 +8761,7 @@ const CORE = (() => {
       const ytdLbl = yr => `YTD ${yr}`, ytdTit = yr => `ene–${MES3[mRf - 1]} ${yr}`;
       $('nxShrLeg').innerHTML = lg(RK);
       lineChart($('nxShrChart'), E.slice(-24), RK.map(k => ({ get: e => e[k].s, col: NX_COL[k] })), e => `<div class="h">${MESES[e.m - 1]} ${e.y}${RV[e.ym] && !(N.mer && e.ym in N.mer && !RV[e.ym]) ? '' : ''}</div>` + RK.map(k => `<div class="r"><span style="color:${NX_COL[k]}">${esc(nm(k))}</span><b class="num">${fP(e[k].s)} ${sm(fInt(e[k].uu) + ' / ' + fInt(e[k].mkt))}</b></div>`).join(''), X.ref);
-      { const ZD = [['LON', 'Longitudinal', ['MAULE', 'NUBLE', 'LA'], '#0d9488'], ['CCP', 'Concepción', ['BIO'], '#2563eb'], ['RAN', "Rancagua (O'Higgins)", ['OH'], '#7f7f7f']]
+      { const ZD = [['LON', 'Longitudinal', ['MAULE', 'NUBLE', 'LA'], '#0d9488'], ['CCP', 'Concepción', ['BIO'], '#2563eb'], ['RAN', "Rancagua (O'Higgins)", ['OH'], '#7f7f7f'], ...CORE.nueZonas(MODEL.nuevos).slice(3).map(([z, ks], i) => ['X' + i, z, ks, ['#dc2626', '#16a34a', '#9333ea', '#ca8a04'][i % 4]])]
           .map(([id, n, ks, col]) => [id, n, ks.filter(k => RK.includes(k)), col]).filter(z => z[2].length);
         const ZS = [...ZD, ['TOT', 'Total zonas', RK, '#1e293b']];
         const zv = (e, ks) => { let u = 0, m = 0; for (const k of ks) { if (e[k].mkt == null) return null; u += e[k].uu; m += e[k].mkt; } return m ? { u, m, s: u / m } : null; };
