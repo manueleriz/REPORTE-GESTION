@@ -8704,7 +8704,7 @@ const CORE = (() => {
   }
   // ---------- Nuevos · rediseño 07-12 (sub-pestañas, share por región, mercado, mapa de calor de marcas, comunas) ----------
   let NX_SUB = 'shr', NX_PER = 'mes', NX_COMR = null; const NX_DD = {}; const NX_OPEN = new Set();
-  /*NUE_RES*/ let NXI_B = null;
+  /*NUE_RES*/ let NXI_B = null, NXI_G = 'mes';
   // barras (una o más series por categoría) + línea opcional en una franja superior; todas las cifras rotuladas
   function nxBL(box, cats, bars, line, opt = {}) {
     if (!box) return; const W = Math.max(box.clientWidth || 1100, 640), n = cats.length, mg = { t: 10, r: 12, b: cats.some(c => c.sub) ? 34 : 22, l: 12 };
@@ -8782,81 +8782,101 @@ const CORE = (() => {
       $('xKpis').insertAdjacentHTML('afterbegin', kcard(fInt(T.mkt), `Mercado zonas · ${ymL2(X.ref)} · AA ${vA == null ? '—' : `<span class="${signCls(vA)}">${fSignedPct(vA)}</span>`}`, 'Inscripciones de autos nuevos en las regiones de la zona (ANAC; RVM en meses sin ANAC)') +
         kcard(fInt(T.uu), `Nuestras UU · ${ymL2(X.ref)} · AA ${uA == null ? '—' : `<span class="${signCls(uA)}">${fSignedPct(uA)}</span>`}`, 'UU facturadas (estado CERRADA; las NC restan) en las regiones de la zona', 'var(--s-proy)')); }
     /*NUE_RES*/ if (NX_SUB === 'shr') try { nxResumen(); } catch (e) { console.warn('nxResumen', e); }
-    function nxResumen() {
+    function nxResumen() {   /*NUE_RES_GRAN*/
       const R = CORE.nueResumen(MODEL, STATE), box = $('nxIns'); if (!R) { box.innerHTML = ''; return; }
-      const Y = R.Y, Yp = Y - 1, ymsY = y => Array.from({ length: 12 }, (_, i) => y * 100 + i + 1), MY = ymsY(Y), MP = ymsY(Yp);
-      const isP = k => R.P && k === R.P.ym, star = k => isP(k) ? '*' : '';
+      const G = ['mes', 'tri', 'sem', 'ano'].includes(NXI_G) ? NXI_G : 'mes', GL = { mes: 'Mes', tri: 'Trimestre', sem: 'Semestre', ano: 'Año' };
+      const Y = R.Y, Yp = Y - 1, ymsY = y => Array.from({ length: 12 }, (_, i) => y * 100 + i + 1);
+      // períodos del año según el segmentador: cada uno es { ks: meses AAAAMM, lbl, y, i }
+      const nPer = { mes: 12, tri: 4, sem: 2, ano: 1 }[G], len = 12 / nPer;
+      const pers = y => Array.from({ length: nPer }, (_, i) => ({ y, i, ks: ymsY(y).slice(i * len, (i + 1) * len),
+        lbl: G === 'mes' ? MES3[i] : G === 'tri' ? 'T' + (i + 1) : G === 'sem' ? 'S' + (i + 1) : String(y) }));
+      const MY = pers(Y), MP = pers(Yp), pk = p => p.ks.join(',');
+      const isPk = k => R.P && k === R.P.ym;
+      // período incompleto: incluye el mes parcial o meses sin mercado cargado → se marca con * y no lleva variación
+      const inc = p => p.ks.some(k => isPk(k) || R.mer(k) == null);
+      const star = p => inc(p) && p.ks.some(k => R.mer(k) != null) ? '*' : '';
       const vP = v => v == null || !isFinite(v) ? '<span class="muted">—</span>' : `<span class="${signCls(v)}">${v > 0 ? '+' : ''}${nf1.format(v * 100)} %</span>`;
       const pc = v => v == null || !isFinite(v) ? '—' : nf1.format(v * 100) + ' %';
       const dd = (key, html) => `<span class="nxi-dd" data-dd="${esc(key)}" style="cursor:pointer;border-bottom:1px dotted var(--ink-3)">${html}</span>`;
-      // último mes completo del año (para acumulado comparable)
-      const okY = MY.filter(k => R.mer(k) != null && !isP(k)), lastC = okY.length ? okY[okY.length - 1] : null, accK = lastC ? MY.filter(k => k <= lastC) : [];
-      const accL = lastC ? `Acum. ene–${MES3[lastC % 100 - 1]}` : 'Acum.';
       const sumF = (f, ks) => { let t = 0, ok = false; for (const k of ks) { const v = f(k); if (v != null) { t += v; ok = true; } } return ok ? t : null; };
-      // bloque de 3 filas (año ant., año, variación) para una serie f(ym)
-      const rows3 = (lbl, f, ddk, lvl) => { const pad = lvl ? 'padding-left:22px' : '', b = lvl ? '' : 'font-weight:700';
-        const cP = MP.map(k => { const v = f(k); return `<td class="num">${v == null ? '' : ddk ? dd(ddk + '|' + k, fInt(v)) : fInt(v)}</td>`; }).join('');
-        const cY = MY.map(k => { const v = f(k); return `<td class="num">${v == null ? '' : (ddk ? dd(ddk + '|' + k, fInt(v)) : fInt(v)) + star(k)}</td>`; }).join('');
-        const cV = MY.map((k, i) => { const a = f(k), p = f(MP[i]); return `<td class="num">${a == null || !p || isP(k) ? '' : vP(a / p - 1)}</td>`; }).join('');
-        const aY = sumF(f, accK), aP = sumF(f, accK.map(k => k - 100)), tP = sumF(f, MP), tY = sumF(f, MY);
+      const P_ = f => p => sumF(f, p.ks);   // serie mensual → serie por período
+      // acumulado comparable: meses completos del año (sin el parcial), contra los mismos meses del año anterior
+      const okY = ymsY(Y).filter(k => R.mer(k) != null && !isPk(k)), lastC = okY.length ? okY[okY.length - 1] : null, accK = lastC ? ymsY(Y).filter(k => k <= lastC) : [];
+      const accL = lastC ? `Acum. ene–${MES3[lastC % 100 - 1]}` : 'Acum.';
+      // bloque de 3 filas (año ant., año, variación) para una serie mensual f(ym)
+      const rows3 = (lbl, f, ddk, lvl) => { const pad = lvl ? 'padding-left:22px' : '', b = lvl ? '' : 'font-weight:700', F = P_(f);
+        const cP = MP.map(p => { const v = F(p); return `<td class="num">${v == null ? '' : ddk ? dd(ddk + '|' + pk(p), fInt(v)) : fInt(v)}</td>`; }).join('');
+        const cY = MY.map(p => { const v = F(p); return `<td class="num">${v == null ? '' : (ddk ? dd(ddk + '|' + pk(p), fInt(v)) : fInt(v)) + star(p)}</td>`; }).join('');
+        const cV = MY.map((p, i) => { const a = F(p), q = F(MP[i]); return `<td class="num">${a == null || !q || inc(p) ? '' : vP(a / q - 1)}</td>`; }).join('');
+        const aY = sumF(f, accK), aP = sumF(f, accK.map(k => k - 100)), tP = sumF(f, ymsY(Yp)), tY = sumF(f, ymsY(Y));
         return `<tr class="${lvl ? 'l2' : 'l1'}"><td style="text-align:left;${pad};${b}">${esc(lbl)} · ${Yp}</td>${cP}<td class="num">${aP == null ? '' : fInt(aP)}</td><td class="num"><b>${tP == null ? '' : fInt(tP)}</b></td></tr>` +
           `<tr class="${lvl ? 'l2' : 'l1'}" style="background:var(--surface-2,#f1f5f9)"><td style="text-align:left;${pad};${b}">${esc(lbl)} · ${Y}</td>${cY}<td class="num">${aY == null ? '' : fInt(aY)}</td><td class="num"><b>${tY == null ? '' : fInt(tY)}</b></td></tr>` +
           `<tr class="${lvl ? 'l2' : 'l1'}"><td style="text-align:left;${pad};${b}">Var. ${esc(lbl)}</td>${cV}<td class="num">${aY != null && aP ? vP(aY / aP - 1) : ''}</td><td></td></tr>`; };
-      const head = `<thead><tr><th style="text-align:left">Inscripciones</th>${MES3.map(m => `<th>${m}</th>`).join('')}<th title="Meses completos del año, comparados con los mismos meses del año anterior">${accL}</th><th>Total año</th></tr></thead>`;
-      const noteP = R.P ? ` · * ${MES3[R.P.ym % 100 - 1]} ${Math.floor(R.P.ym / 100)} parcial (RVM al día ${R.P.D}), sin variación` : '';
+      const colH = G === 'ano' ? [String(Y)] : MY.map(p => p.lbl);
+      const head = `<thead><tr><th style="text-align:left">Inscripciones</th>${colH.map(m => `<th>${m}</th>`).join('')}<th title="Meses completos del año, comparados con los mismos meses del año anterior">${accL}</th><th>Total año</th></tr></thead>`;
+      const noteP = R.P ? ` · * período incompleto (${MES3[R.P.ym % 100 - 1]} ${Math.floor(R.P.ym / 100)} parcial, RVM al día ${R.P.D}), sin variación` : ' · * período incompleto, sin variación';
       const legBL = (a, b2, ln) => `<span><i style="background:#a3adb8"></i>${a}</span><span><i style="background:var(--s-meta,#1d4ed8)"></i>${b2}</span>` + (ln ? `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="var(--s-line)" stroke-width="2.5"/></svg>${ln}</span>` : '');
       const zTot = ks => k => { let t = 0; for (const r of ks) { const v = R.zon(r, k); if (v == null) return null; t += v; } return t; };
       const selTot = zTot(R.RK);
       const marB = R.brands, bSel = NXI_B && (NXI_B === '__all' || marB.includes(NXI_B)) ? NXI_B : (marB[0] || '__all');
       const bNat = (b, k) => b === '__all' ? sumF(x => R.bNat(x, k), marB) : R.bNat(b, k), bOur = (b, k) => b === '__all' ? marB.reduce((t, x) => t + R.bOur(x, k), 0) : R.bOur(b, k);
       const bLbl = b => b === '__all' ? 'Nuestras marcas' : b;
+      // share de un período = suma numerador ÷ suma denominador (solo meses con ambos datos)
+      const shP = (fn, fd, p) => { let a = 0, d = 0; for (const k of p.ks) { const n = fn(k), m = fd(k); if (n == null || !m) continue; a += n; d += m; } return d ? a / d : null; };
       // tabla de marcas (año Y)
-      const mRows = marB.map(b => { const tU = sumF(k => R.bNat(b, k), MY), tM = sumF(k => R.bNat(b, k) == null ? null : R.mer(k), MY);
-        return `<tr class="l1"><td style="text-align:left;font-weight:700" colspan="14">${esc(b)}</td></tr>` +
-          `<tr class="l2"><td style="text-align:left;padding-left:22px">UU nacionales</td>${MY.map(k => { const v = R.bNat(b, k); return `<td class="num">${v == null ? '' : dd('b|' + b + '|' + k, fInt(v)) + star(k)}</td>`; }).join('')}<td class="num"><b>${tU == null ? '' : fInt(tU)}</b></td></tr>` +
-          `<tr class="l2"><td style="text-align:left;padding-left:22px">Share nacional</td>${MY.map(k => { const v = R.bNat(b, k), m = R.mer(k); return `<td class="num">${v == null || !m ? '' : pc(v / m)}</td>`; }).join('')}<td class="num"><b>${tU != null && tM ? pc(tU / tM) : ''}</b></td></tr>`; }).join('');
-      const tU = k => sumF(x => R.bNat(x, k), marB), tUa = sumF(tU, MY), tMa = sumF(k => tU(k) == null ? null : R.mer(k), MY);
-      const mTot = `<tr class="tot"><td style="text-align:left"><b>Suma de UU</b></td>${MY.map(k => { const v = tU(k); return `<td class="num"><b>${v == null ? '' : fInt(v) + star(k)}</b></td>`; }).join('')}<td class="num"><b>${tUa == null ? '' : fInt(tUa)}</b></td></tr>` +
-        `<tr class="tot"><td style="text-align:left"><b>Share nacional</b></td>${MY.map(k => { const v = tU(k), m = R.mer(k); return `<td class="num"><b>${v == null || !m ? '' : pc(v / m)}</b></td>`; }).join('')}<td class="num"><b>${tUa != null && tMa ? pc(tUa / tMa) : ''}</b></td></tr>`;
+      const nc = MY.length + 2;
+      const mRows = marB.map(b => { const nB = k => R.bNat(b, k), tU = sumF(nB, ymsY(Y));
+        return `<tr class="l1"><td style="text-align:left;font-weight:700" colspan="${nc}">${esc(b)}</td></tr>` +
+          `<tr class="l2"><td style="text-align:left;padding-left:22px">UU nacionales</td>${MY.map(p => { const v = P_(nB)(p); return `<td class="num">${v == null ? '' : dd('b|' + b + '|' + pk(p), fInt(v)) + star(p)}</td>`; }).join('')}<td class="num"><b>${tU == null ? '' : fInt(tU)}</b></td></tr>` +
+          `<tr class="l2"><td style="text-align:left;padding-left:22px">Share nacional</td>${MY.map(p => { const v = shP(nB, R.mer, p); return `<td class="num">${v == null ? '' : pc(v)}</td>`; }).join('')}<td class="num"><b>${pc(shP(nB, R.mer, { ks: ymsY(Y) }))}</b></td></tr>`; }).join('');
+      const tU = k => sumF(x => R.bNat(x, k), marB), tUa = sumF(tU, ymsY(Y));
+      const mTot = `<tr class="tot"><td style="text-align:left"><b>Suma de UU</b></td>${MY.map(p => { const v = P_(tU)(p); return `<td class="num"><b>${v == null ? '' : fInt(v) + star(p)}</b></td>`; }).join('')}<td class="num"><b>${tUa == null ? '' : fInt(tUa)}</b></td></tr>` +
+        `<tr class="tot"><td style="text-align:left"><b>Share nacional</b></td>${MY.map(p => { const v = shP(tU, R.mer, p); return `<td class="num"><b>${v == null ? '' : pc(v)}</b></td>`; }).join('')}<td class="num"><b>${pc(shP(tU, R.mer, { ks: ymsY(Y) }))}</b></td></tr>`;
       const zNames = R.groups.map(g => g.name).join(' + ') || 'zonas';
-      /*NUE_RES_RGM*/ const K24 = [...MP, ...MY], bRegs = (() => { const S = new Set(); for (const b of (bSel === '__all' ? marB : [bSel])) for (const k of K24) for (const v of R.bList(b, k)) if (v.reg) S.add(v.reg); return R.RK.filter(k => S.has(k)); })();
+      /*NUE_RES_RGM*/ const K24 = [...ymsY(Yp), ...ymsY(Y)], bRegs = (() => { const S = new Set(); for (const b of (bSel === '__all' ? marB : [bSel])) for (const k of K24) for (const v of R.bList(b, k)) if (v.reg) S.add(v.reg); return R.RK.filter(k => S.has(k)); })();
       const bMkt = bRegs.length ? zTot(bRegs) : selTot, bRegN = (bRegs.length ? bRegs : R.RK).map(k => R.RN[k] || k).join(' + ');
-      box.innerHTML =
-        `<div class="panel"><div class="panel-h"><h2>Inscripciones nacionales · ${Y} vs ${Yp}</h2><span class="note">Autos nuevos inscritos en todo Chile (ANAC; RVM en meses sin ANAC)${noteP} · clic en un número: marcas del mes</span></div>` +
+      const gSeg = `<div class="panel" style="padding:8px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Agrupar por:</b><div class="seg" id="nxiG">${Object.entries(GL).map(([g, l]) => `<button data-g="${g}" class="${g === G ? 'on' : ''}">${l}</button>`).join('')}</div><span class="note">Aplica a las tablas y gráficos de inscripciones, marcas y evolutivo de la marca</span></div>`;
+      const perW = { mes: 'el mes', tri: 'el trimestre', sem: 'el semestre', ano: 'el año' }[G];
+      box.innerHTML = gSeg +
+        `<div class="panel"><div class="panel-h"><h2>Inscripciones nacionales · ${Y} vs ${Yp} · por ${GL[G].toLowerCase()}</h2><span class="note">Autos nuevos inscritos en todo Chile (ANAC; RVM en meses sin ANAC)${noteP} · clic en un número: marcas de ${perW}</span></div>` +
         `<div class="tbl-wrap" style="max-height:none"><table id="nxiNat" class="stbl">${head}<tbody>${rows3('Nacional', R.mer, 'n')}</tbody></table></div>` +
         `<div class="legend" style="padding:0 14px">${legBL('Inscripciones ' + Yp, 'Inscripciones ' + Y, 'Variación % vs ' + Yp)}</div><div class="chart-box"><div id="nxiNatC"></div></div></div>` +
-        `<div class="panel"><div class="panel-h"><h2>Inscripciones en las regiones de nuestras zonas · ${esc(zNames)}</h2><span class="note">Según el segmentador de Zonas / Regiones${noteP} · clic en un número: marcas de la región en el mes (meses RVM)</span></div>` +
+        `<div class="panel"><div class="panel-h"><h2>Inscripciones en las regiones de nuestras zonas · ${esc(zNames)} · por ${GL[G].toLowerCase()}</h2><span class="note">Según el segmentador de Zonas / Regiones${noteP} · clic en un número: marcas de la región en ${perW} (meses RVM)</span></div>` +
         `<div class="tbl-wrap" style="max-height:none"><table id="nxiReg" class="stbl">${head.replace('>Inscripciones<', '>Zona / región<')}<tbody>` +
         R.groups.map(g => rows3(g.name, zTot(g.ks), null, 0) + (g.ks.length > 1 || R.RN[g.ks[0]] !== g.name ? g.ks.map(k => rows3(R.RN[k] || k, ym => R.zon(k, ym), 'r|' + k, 1)).join('') : '')).join('') +
         (R.groups.length > 1 ? rows3('Total zonas', selTot, null, 0) : '') + `</tbody></table></div>` +
         `<div class="legend" style="padding:0 14px">${legBL(esc(zNames) + ' ' + Yp, esc(zNames) + ' ' + Y, 'Variación % vs ' + Yp)}</div><div class="chart-box"><div id="nxiRegC"></div></div></div>` +
-        `<div class="panel"><div class="panel-h"><h2>Nuestras marcas · UU nacionales y share ${Y}</h2><span class="note">Marcas que vendemos en ${esc(zNames)} · share = UU nacionales de la marca ÷ inscripciones nacionales${noteP} · clic en las UU: nuestras facturas de la marca en el mes</span></div>` +
-        `<div class="tbl-wrap" style="max-height:none"><table id="nxiMar" class="stbl"><thead><tr><th style="text-align:left">Marca</th>${MES3.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${mRows}${mTot}</tbody></table></div></div>` +
-        `<div class="panel"><div class="panel-h"><h2>Evolutivo de la marca · ${esc(bLbl(bSel))}</h2><span class="note">${Yp} y ${Y}</span></div>` +
+        `<div class="panel"><div class="panel-h"><h2>Nuestras marcas · UU nacionales y share ${Y} · por ${GL[G].toLowerCase()}</h2><span class="note">Marcas que vendemos en ${esc(zNames)} · share = UU nacionales de la marca ÷ inscripciones nacionales${noteP} · clic en las UU: nuestras facturas de la marca en ${perW}</span></div>` +
+        `<div class="tbl-wrap" style="max-height:none"><table id="nxiMar" class="stbl"><thead><tr><th style="text-align:left">Marca</th>${colH.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${mRows}${mTot}</tbody></table></div></div>` +
+        `<div class="panel"><div class="panel-h"><h2>Evolutivo de la marca · ${esc(bLbl(bSel))} · por ${GL[G].toLowerCase()}</h2><span class="note">${Yp} y ${Y}</span></div>` +
         `<div style="padding:4px 14px 8px"><div class="seg" id="nxiB" style="flex-wrap:wrap"><button data-b="__all" class="${bSel === '__all' ? 'on' : ''}">Nuestras marcas</button>${marB.map(b => `<button data-b="${esc(b)}" class="${b === bSel ? 'on' : ''}">${esc(b)}</button>`).join('')}</div></div>` +
         `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">1 · ${esc(bLbl(bSel))} a nivel nacional</h2><span class="note">Barras = UU inscritas en Chile · línea = share sobre las inscripciones nacionales</span></div><div class="chart-box"><div id="nxiB1"></div></div>` +
         `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">2 · Nuestras ventas de ${esc(bLbl(bSel))} en ${esc(zNames)}</h2><span class="note">Barras = UU facturadas (las NC restan) · línea = share en la región (nuestras UU ÷ inscripciones de las regiones donde vendemos la marca: ${esc(bRegN)})</span></div><div class="chart-box"><div id="nxiB2"></div></div>` +
         `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">3 · Nuestra participación en ${esc(bLbl(bSel))}</h2><span class="note">Barras = nuestras UU · línea = participación en la marca (nuestras UU ÷ UU de la marca a nivel nacional)</span></div><div class="chart-box"><div id="nxiB3"></div></div></div>`;
       // gráficos
-      const catsY = MY.map(k => ({ lbl: MES3[k % 100 - 1] + star(k), hl: isP(k) }));
-      const varL = f => MY.map((k, i) => { const a = f(k), p = f(MP[i]); return a == null || !p || isP(k) ? null : a / p - 1; });
-      const ser = f => ks => ks.map(k => f(k));
-      nxBL($('nxiNatC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: ser(R.mer)(MP) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: ser(R.mer)(MY) }], { vals: varL(R.mer), fmt: v => `${v > 0 ? '+' : ''}${nf1.format(v * 100)}%`, sign: true });
-      nxBL($('nxiRegC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: ser(selTot)(MP) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: ser(selTot)(MY) }], { vals: varL(selTot), fmt: v => `${v > 0 ? '+' : ''}${nf1.format(v * 100)}%`, sign: true });
-      const K2 = [...MP, ...MY].filter(k => R.mer(k) != null || bOur(bSel, k)), cats2 = K2.map((k, i) => ({ lbl: MES3[k % 100 - 1] + star(k), sub: i === 0 || k % 100 === 1 ? String(Math.floor(k / 100)) : '', hl: isP(k) }));
-      nxBL($('nxiB1'), cats2, [{ name: 'UU nacionales', col: '#64748b', vals: K2.map(k => bNat(bSel, k)) }], { vals: K2.map(k => { const v = bNat(bSel, k), m = R.mer(k); return v == null || !m ? null : v / m; }), fmt: v => nf1.format(v * 100) + '%', col: '#db2777' });
-      nxBL($('nxiB2'), cats2, [{ name: 'Nuestras UU', col: 'var(--s-proy,#2563eb)', vals: K2.map(k => bOur(bSel, k)) }], { vals: K2.map(k => { const m = bMkt(k); return m ? bOur(bSel, k) / m : null; }), fmt: v => nf2.format(v * 100) + '%' });   /*NUE_RES_LIN*/
-      nxBL($('nxiB3'), cats2, [{ name: 'Nuestras UU', col: '#0d9488', vals: K2.map(k => bOur(bSel, k)) }], { vals: K2.map(k => { const n = bNat(bSel, k); return n ? bOur(bSel, k) / n : null; }), fmt: v => nf1.format(v * 100) + '%' });
+      const catsY = MY.map(p => ({ lbl: p.lbl + star(p), hl: inc(p) && p.ks.some(k => R.mer(k) != null) }));
+      const varL = f => MY.map((p, i) => { const a = P_(f)(p), q = P_(f)(MP[i]); return a == null || !q || inc(p) ? null : a / q - 1; });
+      const fV = v => `${v > 0 ? '+' : ''}${nf1.format(v * 100)}%`;
+      nxBL($('nxiNatC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: MP.map(P_(R.mer)) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: MY.map(P_(R.mer)) }], { vals: varL(R.mer), fmt: fV, sign: true });
+      nxBL($('nxiRegC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: MP.map(P_(selTot)) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: MY.map(P_(selTot)) }], { vals: varL(selTot), fmt: fV, sign: true });
+      const K2 = [...MP, ...MY].filter(p => p.ks.some(k => R.mer(k) != null || bOur(bSel, k))), cats2 = K2.map((p, i) => ({ lbl: G === 'ano' ? p.lbl + star(p) : p.lbl + star(p), sub: G !== 'ano' && (i === 0 || p.i === 0) ? String(p.y) : '', hl: inc(p) }));
+      const bN = k => bNat(bSel, k), bO = k => bOur(bSel, k);
+      nxBL($('nxiB1'), cats2, [{ name: 'UU nacionales', col: '#64748b', vals: K2.map(P_(bN)) }], { vals: K2.map(p => shP(bN, R.mer, p)), fmt: v => nf1.format(v * 100) + '%' });
+      nxBL($('nxiB2'), cats2, [{ name: 'Nuestras UU', col: 'var(--s-proy,#2563eb)', vals: K2.map(p => sumF(bO, p.ks) || 0) }], { vals: K2.map(p => shP(bO, bMkt, p)), fmt: v => nf2.format(v * 100) + '%' });   /*NUE_RES_LIN*/
+      nxBL($('nxiB3'), cats2, [{ name: 'Nuestras UU', col: '#0d9488', vals: K2.map(p => sumF(bO, p.ks) || 0) }], { vals: K2.map(p => shP(bO, bN, p)), fmt: v => nf1.format(v * 100) + '%' });
       $('nxiB').onclick = e => { const b = e.target.closest('button[data-b]'); if (!b) return; NXI_B = b.dataset.b; nxResumen(); };
-      // detalle al pinchar
+      $('nxiG').onclick = e => { const b = e.target.closest('button[data-g]'); if (!b) return; NXI_G = b.dataset.g; nxResumen(); };
+      // detalle al pinchar (suma los meses del período)
+      const pLbl = ks => ks.length === 1 ? `${MES3[ks[0] % 100 - 1]} ${Math.floor(ks[0] / 100)}` : `${MES3[ks[0] % 100 - 1]}–${MES3[ks[ks.length - 1] % 100 - 1]} ${Math.floor(ks[0] / 100)}`;
       box.querySelectorAll('table').forEach(t => t.onclick = e => { const el = e.target.closest('.nxi-dd'); if (!el) return; const key = el.dataset.dd, tr = el.closest('tr');
         const open = tr.nextElementSibling && tr.nextElementSibling.classList.contains('nxi-kid') && tr.nextElementSibling.dataset.k === key; box.querySelectorAll('tr.nxi-kid').forEach(x => x.remove()); if (open) return;
-        const [ty, a, b2] = key.split('|'), ym = +(b2 || a); let det = '';
+        const parts = key.split('|'), ty = parts[0], a = parts.length > 2 ? parts[1] : null, ks = parts[parts.length - 1].split(',').map(Number); let det = '';
         const pills = L => L.slice(0, 30).map(([n, v]) => `<span class="pill" style="font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 8px">${esc(n)} <b>${fInt(v)}</b></span>`).join(' ');
-        if (ty === 'n') { const L = R.marY(ym); det = `<b>Inscripciones nacionales ${MES3[ym % 100 - 1]} ${Math.floor(ym / 100)} · marcas</b><div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px">${L.length ? pills(L) : '<span class="muted">sin detalle por marca</span>'}</div>`; }
-        else if (ty === 'r') { const D = R.rvm[ym], o = D && D.rb && D.rb[a]; const L = o ? Object.entries(o).sort((x, y) => y[1] - x[1]) : [];
-          det = `<b>${esc(R.RN[a] || a)} · ${MES3[ym % 100 - 1]} ${Math.floor(ym / 100)} · marcas inscritas</b><div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px">${L.length ? pills(L) : '<span class="muted">sin detalle por marca (ANAC trae solo el total de la región; el detalle viene del RVM)</span>'}</div>`; }
-        else if (ty === 'b') { const L = R.bList(a, ym), n = R.bNat(a, ym); det = ventasDet(L, `${esc(a)} · ${MES3[ym % 100 - 1]} ${Math.floor(ym / 100)} · nuestras facturas en ${esc(zNames)}${n ? ' · participación ' + pc(L.reduce((t, v) => t + v.uu, 0) / n) + ' de ' + fInt(n) + ' UU nacionales' : ''}`); }
+        const addO = (O, L) => { for (const [n, v] of L) O[n] = (O[n] || 0) + v; return O; }, srt = O => Object.entries(O).sort((x, y) => y[1] - x[1]);
+        if (ty === 'n') { const L = srt(ks.reduce((O, k) => addO(O, R.marY(k)), {})); det = `<b>Inscripciones nacionales ${pLbl(ks)} · marcas</b><div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px">${L.length ? pills(L) : '<span class="muted">sin detalle por marca</span>'}</div>`; }
+        else if (ty === 'r') { const L = srt(ks.reduce((O, k) => { const D = R.rvm[k], o = D && D.rb && D.rb[a]; return o ? addO(O, Object.entries(o)) : O; }, {}));
+          det = `<b>${esc(R.RN[a] || a)} · ${pLbl(ks)} · marcas inscritas</b><div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px">${L.length ? pills(L) : '<span class="muted">sin detalle por marca (ANAC trae solo el total de la región; el detalle viene del RVM)</span>'}</div>`; }
+        else if (ty === 'b') { const L = ks.flatMap(k => R.bList(a, k)), n = sumF(k => R.bNat(a, k), ks); det = ventasDet(L, `${esc(a)} · ${pLbl(ks)} · nuestras facturas en ${esc(zNames)}${n ? ' · participación ' + pc(L.reduce((t, v) => t + v.uu, 0) / n) + ' de ' + fInt(n) + ' UU nacionales' : ''}`); }
         tr.insertAdjacentHTML('afterend', `<tr class="kid nxi-kid" data-k="${esc(key)}"><td colspan="${tr.children.length}" style="text-align:left;white-space:normal;padding:8px 12px">${det}</td></tr>`); });
     }
     const keys = [...RK, 'TOT'], nm = k => k === 'TOT' ? 'Total zonas' : RN[k];
