@@ -1398,7 +1398,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
       </div>
       <div class="panel">
         <div class="panel-h"><h2 id="npsTitle">NPS venta usados · por sucursal</h2><span class="note" id="npsNote"></span><div class="spacer" style="flex:1"></div>
-          <div class="seg" id="npsGran"></div><div class="seg" id="npsTipo"></div><button class="btn" id="npsVigCsv" title="UU facturadas hace 7 días o menos sin encuesta: referencia, cliente, correo, teléfono, sucursal, vendedor y unidad">⬇ Encuestas vigentes</button></div>
+          <div class="seg" id="npsGran"></div><div class="seg" id="npsTipo"></div><button class="btn" id="npsVigCsv" title="UU facturadas hace 7 días o menos sin encuesta: referencia, cliente, correo, teléfono, sucursal, vendedor y unidad">⬇ Encuestas vigentes</button><button class="btn" id="npsPromCsv" title="Promotores (nota 9 y 10) de los últimos 6 meses de factura: local, vendedor, cliente, correo y teléfono">⬇ Promotores 6 meses</button></div>
         <div style="padding:8px 14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">Meses (clic para sumar o quitar; aplica a todos los cuadros):</span><div class="seg" id="npsMes" style="flex-wrap:wrap"></div></div>
         <div class="tbl-wrap" style="max-height:none"><table id="npsTbl" class="stbl"></table></div>
       </div>
@@ -5868,6 +5868,14 @@ const CORE = (() => {
   // Sin encuesta: "en plazo" mientras no pasen 7 días desde la factura; después, "vencida".
   const npsCls = sc => sc >= 9 ? 'p' : sc >= 7 ? 'n' : 'd';
   const npsVk = s => norm(s).toUpperCase() || 'SIN VENDEDOR';
+  /*NPS_PROM*/ function npsPromotores(model, f, n = 6) {
+    const yN = f.y, mN = f.m, ms = new Set(); let y = yN, m = mN; for (let i = 0; i < n; i++) { ms.add(y * 100 + m); m--; if (!m) { m = 12; y--; } }
+    const out = [];
+    for (const u of npsBase(model, f)) { if (!ms.has(u.ym) || !u.e || u.c !== 'p') continue; const x = u.r.x || {};
+      out.push({ s: u.s, vend: u.vend, cli: u.cli, em: x.em || '', fo: x.fo || '', rut: u.r.cr || '', k: u.k, ym: u.ym, sc: u.e.sc, mot: u.e.mot || '', ref: u.ref || '', pat: x.pat || u.r.pat || '' }); }
+    out.sort((a, b) => a.s.localeCompare(b.s) || a.vend.localeCompare(b.vend) || b.k - a.k);
+    return { rows: out, months: [...ms].sort((a, b) => a - b) };
+  }
   function npsBase(model, f) {
     const ok = new Set(model.sucursales.filter(passF(f)).map(s => s.id)), VN = model.vendNames || {};
     const E = new Map(); for (const e of model.nps || []) E.set(e.id, e);
@@ -6161,7 +6169,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { npsPromotores, ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -12399,6 +12407,16 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       const d = new Date(), st = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [H, ...rows].map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       a.download = `NPS encuestas vigentes ${st}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+    /*NPS_PROM*/ { const PR = CORE.npsPromotores(MODEL, STATE, 6), b = $('npsPromCsv');
+      b.hidden = npsTipo === 'ab'; b.textContent = `⬇ Promotores 6 meses (${fInt(PR.rows.length)})`;
+      b.title = `Promotores (nota 9 y 10) facturados de ${MES3[PR.months[0] % 100 - 1]} ${Math.floor(PR.months[0] / 100)} a ${MES3[PR.months[5] % 100 - 1]} ${Math.floor(PR.months[5] / 100)}, según filtros: local, vendedor, cliente, correo y teléfono`;
+      b.onclick = () => { const V = PR.rows; if (!V.length) { alert('No hay promotores en los últimos 6 meses con los filtros elegidos.'); return; }
+        const q = v => { v = v == null ? '' : String(v); return /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+        const H = ['Local', 'Vendedor', 'Cliente', 'Correo', 'Teléfono', 'RUT cliente', 'Fecha factura', 'Nota', 'Comentario', 'Referencia (CV)', 'Patente'];
+        const rows = V.map(v => [v.s, v.vend, v.cli, v.em, v.fo, v.rut, npsKL(v.k), v.sc, v.mot, v.ref, v.pat]);
+        const d = new Date(), st = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [H, ...rows].map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+        a.download = `NPS promotores ultimos 6 meses ${st}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }; }
     $('npsTbl').onclick = e => { const tr = e.target.closest('tr.clk[data-k]'); if (!tr) return; const k = tr.dataset.k; npsOpen.has(k) ? npsOpen.delete(k) : npsOpen.add(k); renderNps(); };
     // ---- evolutivo ----
     $('npsEGran').innerHTML = segG('npsEGran', npsEGran);
