@@ -8833,8 +8833,8 @@ const CORE = (() => {
         `<div class="panel"><div class="panel-h"><h2>Evolutivo de la marca · ${esc(bLbl(bSel))}</h2><span class="note">${Yp} y ${Y}</span></div>` +
         `<div style="padding:4px 14px 8px"><div class="seg" id="nxiB" style="flex-wrap:wrap"><button data-b="__all" class="${bSel === '__all' ? 'on' : ''}">Nuestras marcas</button>${marB.map(b => `<button data-b="${esc(b)}" class="${b === bSel ? 'on' : ''}">${esc(b)}</button>`).join('')}</div></div>` +
         `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">1 · ${esc(bLbl(bSel))} a nivel nacional</h2><span class="note">Barras = UU inscritas en Chile · línea = share sobre las inscripciones nacionales</span></div><div class="chart-box"><div id="nxiB1"></div></div>` +
-        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">2 · Nuestras ventas de ${esc(bLbl(bSel))} en ${esc(zNames)}</h2><span class="note">UU facturadas (las NC restan)</span></div><div class="chart-box"><div id="nxiB2"></div></div>` +
-        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">3 · Nuestra participación en ${esc(bLbl(bSel))}</h2><span class="note">Nuestras UU ÷ UU de la marca a nivel nacional</span></div><div class="chart-box"><div id="nxiB3"></div></div></div>`;
+        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">2 · Nuestras ventas de ${esc(bLbl(bSel))} en ${esc(zNames)}</h2><span class="note">Barras = UU facturadas (las NC restan) · línea = share en la región (nuestras UU ÷ inscripciones de ${esc(zNames)})</span></div><div class="chart-box"><div id="nxiB2"></div></div>` +
+        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">3 · Nuestra participación en ${esc(bLbl(bSel))}</h2><span class="note">Barras = nuestras UU · línea = participación en la marca (nuestras UU ÷ UU de la marca a nivel nacional)</span></div><div class="chart-box"><div id="nxiB3"></div></div></div>`;
       // gráficos
       const catsY = MY.map(k => ({ lbl: MES3[k % 100 - 1] + star(k), hl: isP(k) }));
       const varL = f => MY.map((k, i) => { const a = f(k), p = f(MP[i]); return a == null || !p || isP(k) ? null : a / p - 1; });
@@ -8843,8 +8843,8 @@ const CORE = (() => {
       nxBL($('nxiRegC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: ser(selTot)(MP) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: ser(selTot)(MY) }], { vals: varL(selTot), fmt: v => `${v > 0 ? '+' : ''}${nf1.format(v * 100)}%`, sign: true });
       const K2 = [...MP, ...MY].filter(k => R.mer(k) != null || bOur(bSel, k)), cats2 = K2.map((k, i) => ({ lbl: MES3[k % 100 - 1] + star(k), sub: i === 0 || k % 100 === 1 ? String(Math.floor(k / 100)) : '', hl: isP(k) }));
       nxBL($('nxiB1'), cats2, [{ name: 'UU nacionales', col: '#64748b', vals: K2.map(k => bNat(bSel, k)) }], { vals: K2.map(k => { const v = bNat(bSel, k), m = R.mer(k); return v == null || !m ? null : v / m; }), fmt: v => nf1.format(v * 100) + '%', col: '#db2777' });
-      nxBL($('nxiB2'), cats2, [{ name: 'Nuestras UU', col: 'var(--s-proy,#2563eb)', vals: K2.map(k => bOur(bSel, k)) }], null);
-      nxBL($('nxiB3'), cats2, [{ name: 'Participación', col: '#0d9488', vals: K2.map(k => { const n = bNat(bSel, k); return n ? bOur(bSel, k) / n : null; }) }], null, { fb: v => nf1.format(v * 100) + '%' });
+      nxBL($('nxiB2'), cats2, [{ name: 'Nuestras UU', col: 'var(--s-proy,#2563eb)', vals: K2.map(k => bOur(bSel, k)) }], { vals: K2.map(k => { const m = selTot(k); return m ? bOur(bSel, k) / m : null; }), fmt: v => nf2.format(v * 100) + '%' });   /*NUE_RES_LIN*/
+      nxBL($('nxiB3'), cats2, [{ name: 'Nuestras UU', col: '#0d9488', vals: K2.map(k => bOur(bSel, k)) }], { vals: K2.map(k => { const n = bNat(bSel, k); return n ? bOur(bSel, k) / n : null; }), fmt: v => nf1.format(v * 100) + '%' });
       $('nxiB').onclick = e => { const b = e.target.closest('button[data-b]'); if (!b) return; NXI_B = b.dataset.b; nxResumen(); };
       // detalle al pinchar
       box.querySelectorAll('table').forEach(t => t.onclick = e => { const el = e.target.closest('.nxi-dd'); if (!el) return; const key = el.dataset.dd, tr = el.closest('tr');
