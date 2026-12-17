@@ -1264,6 +1264,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         </div>
         <div class="panel">
           <div class="panel-h"><h2>Mercado y venta por zona · Longitudinal</h2><span class="note" id="mzNote"></span><div class="spacer" style="flex:1"></div><button class="btn" id="mzSucBtn">Ver sucursales</button></div>
+          <div style="padding:6px 14px 8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px"><span class="muted">Región:</span><div class="seg" id="mzRegS"></div><span class="muted">Sucursal:</span><div class="seg" id="mzSucS" style="flex-wrap:wrap"></div><span class="muted">(clic para sumar o quitar)</span></div>
           <div class="tbl-wrap"><table id="mzTbl" class="mtab"></table></div>
         </div>
         <div class="comp-grid lds-grid">
@@ -13929,7 +13930,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     return cards;
   }
   // ---- cuadros por mes: mercado nacional y zonas (2025 vs 2026) ----
-  let mzSuc = false;
+  let mzSuc = false; /*MZ_SEGS*/ const MZ_REG = new Set(), MZ_SUCS = new Set();
   $('mzSucBtn').onclick = () => { mzSuc = !mzSuc; $('mzSucBtn').textContent = mzSuc ? 'Ocultar sucursales' : 'Ver sucursales'; renderTab(); };
   function renderMtab(S) {
     const T = S.mtab; if (!T) return;
@@ -13977,6 +13978,23 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     $('mnTbl').innerHTML = h + '</tbody>';
     $('mnNote').textContent = `Transferencias de usados a nivel nacional (SHARE USADOS.xlsx) · acumulado enero a ${MM[nMax - 1].toLowerCase()}` + (T.hasAm ? ' · share nacional Americar = venta usados Americar (estado cerrada, NC restan) ÷ mercado nacional' : ' · falta el archivo detalle_ventas de usados Americar para el share nacional');
     // cuadro 2: zonas Longitudinal
+    /*MZ_SEGS*/ const TZ = (() => {
+      const ZA = T.zonas || []; for (const k of [...MZ_REG]) if (!ZA.some(Z => Z.key === k)) MZ_REG.delete(k);
+      const ZR = ZA.filter(Z => !MZ_REG.size || MZ_REG.has(Z.key)), sucAll = ZR.flatMap(Z => Z.sucs.map(sc => sc.id)); for (const id of [...MZ_SUCS]) if (!sucAll.includes(id)) MZ_SUCS.delete(id);
+      const sumSer = L => { const ks = new Set(L.flatMap(o => Object.keys(o))), out = {}; for (const k of ks) { const v = L.map(o => o[k]); out[k] = v.some(x => x == null) ? null : v.reduce((t, x) => t + x, 0); } return out; };
+      const zonas = ZR.map(Z => { if (!MZ_SUCS.size) return Z; const sc = Z.sucs.filter(x => MZ_SUCS.has(x.id)); if (!sc.length) return null;
+        return { ...Z, name: `${Z.name} · ${sc.map(x => x.id).join(' + ')}`, sucs: sc, uu: sumSer(sc.map(x => x.uu)) }; }).filter(Boolean);
+      const RG = { MAULE: 'Maule', NUBLE: 'Ñuble', LA: 'Bío Bío' }, regOk = new Set(zonas.map(Z => RG[Z.key]).filter(Boolean));
+      let regNac = (T.regNac || []).filter(o => !/^Total/.test(o.nm) && (!MZ_REG.size && !MZ_SUCS.size || regOk.has(o.nm)));
+      if (regNac.length > 1) regNac = [...regNac, { nm: `Total ${regNac.length} regiones`, reg: sumSer(regNac.map(o => o.reg)) }];
+      const tot = zonas.length === ZA.length && !MZ_SUCS.size ? T.tot : { name: zonas.length === 1 ? 'Total ' + zonas[0].name : 'Total ' + zonas.map(Z => Z.name.split(' · ')[0]).join(' + '), mkt: sumSer(zonas.map(Z => Z.mkt)), uu: sumSer(zonas.map(Z => Z.uu)), sucs: [] };
+      // segmentadores
+      $('mzRegS').innerHTML = `<button data-g="__all" class="${!MZ_REG.size ? 'on' : ''}">Todas</button>` + ZA.map(Z => `<button data-g="${esc(Z.key)}" class="${MZ_REG.has(Z.key) ? 'on' : ''}">${esc(Z.name)}</button>`).join('');
+      $('mzRegS').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') MZ_REG.clear(); else MZ_REG.has(g) ? MZ_REG.delete(g) : MZ_REG.add(g); MZ_SUCS.clear(); renderTab(); };
+      $('mzSucS').innerHTML = `<button data-g="__all" class="${!MZ_SUCS.size ? 'on' : ''}">Todas</button>` + sucAll.map(id => `<button data-g="${esc(id)}" class="${MZ_SUCS.has(id) ? 'on' : ''}">${esc(id)}</button>`).join('');
+      $('mzSucS').onclick = e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === '__all') MZ_SUCS.clear(); else MZ_SUCS.has(g) ? MZ_SUCS.delete(g) : MZ_SUCS.add(g); renderTab(); };
+      return { zonas, tot, regNac };
+    })(), mzSucOn = mzSuc || MZ_SUCS.size > 0;
     let z = head + '<tbody>';
     const block = (Z, isTot) => {
       let r = `<tr class="zh"><td colspan="14">${esc(Z.name)}${Z.nota ? ` <span class="muted" style="font-weight:500;font-size:11px">· ${esc(Z.nota)}</span>` : ''}</td></tr>`;
@@ -13988,14 +14006,14 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       r += `<tr class="sub"><td class="lb">Share ${T.yP}</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${shrA(j + 1) == null ? '' : nf2.format(shrA(j + 1) * 100) + '%'}</td>`).join('')}<td class="acc">${tmkA ? nf2.format(tuuA / tmkA * 100) + '%' : ''}</td></tr>`;
       r += `<tr class="sub"><td class="lb">Share ${T.yN}</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${j + 1 > nMax || shr(j + 1) == null ? '' : nf2.format(shr(j + 1) * 100) + '%'}</td>`).join('')}<td class="acc">${tmk ? nf2.format(tuu / tmk * 100) + '%' : ''}</td></tr>`;
       { const tsA = tmkA && tuuA != null ? tuuA / tmkA : null, tsB = tmk && tuu != null ? tuu / tmk : null, dv = m => m <= nMax && shr(m) != null && shrA(m) != null ? shr(m) - shrA(m) : null, dpp = v => v == null ? '' : `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${nf2.format(v * 100)} pp</span>`;
-        r += `<tr class="sub${isTot || !mzSuc ? ' sep' : ''}"><td class="lb">Variación share</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${dpp(dv(j + 1))}</td>`).join('')}<td class="acc">${tsA != null && tsB != null ? dpp(tsB - tsA) : ''}</td></tr>`; }
+        r += `<tr class="sub${isTot || !mzSucOn ? ' sep' : ''}"><td class="lb">Variación share</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${dpp(dv(j + 1))}</td>`).join('')}<td class="acc">${tsA != null && tsB != null ? dpp(tsB - tsA) : ''}</td></tr>`; }
       // share de la sucursal sobre el mercado de su zona, 2025 vs 2026 y variación en pp (Manuel 21-10)
       const sRows = (U, sep) => { const sA = m => Z.mkt[kP(m)] && U[kP(m)] != null ? U[kP(m)] / Z.mkt[kP(m)] : null, sB = m => m <= nMax && Z.mkt[kN(m)] && U[kN(m)] != null ? U[kN(m)] / Z.mkt[kN(m)] : null;
         const tA = (() => { const mk = sumTo(Z.mkt, kP, nMax), u = sumTo(U, kP, nMax); return mk && u != null ? u / mk : null; })(), tB = (() => { const mk = sumTo(Z.mkt, kN, nMax), u = sumTo(U, kN, nMax); return mk && u != null ? u / mk : null; })();
         const p2 = v => v == null ? '' : nf2.format(v * 100) + '%', dpp = v => v == null ? '' : `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${nf2.format(v * 100)} pp</span>`;
         const row = (l, f, t, fm, cls) => `<tr class="sub${cls || ''}"><td class="lb">${l}</td>${MM.map((_, j) => `<td class="${hi(j + 1)}">${fm(f(j + 1))}</td>`).join('')}<td class="acc">${fm(t)}</td></tr>`;
         return row(`Share en la zona ${T.yP}`, sA, tA, p2) + row(`Share en la zona ${T.yN}`, sB, tB, p2) + row('Variación share', m => sA(m) != null && sB(m) != null ? sB(m) - sA(m) : null, tA != null && tB != null ? tB - tA : null, dpp, sep ? ' sep' : ''); };
-      if (!isTot && mzSuc) Z.sucs.forEach((sc, i) => { r += `<tr class="zh"><td colspan="14" style="font-weight:700;padding-left:18px">${esc(sc.id)}</td></tr>` + cmpRows(sc.uu, 'Venta', v => v == null ? '' : fInt(v), { all: true, sub: true }) + sRows(sc.uu, i === Z.sucs.length - 1); });
+      if (!isTot && mzSucOn) Z.sucs.forEach((sc, i) => { r += `<tr class="zh"><td colspan="14" style="font-weight:700;padding-left:18px">${esc(sc.id)}</td></tr>` + cmpRows(sc.uu, 'Venta', v => v == null ? '' : fInt(v), { all: true, sub: true }) + sRows(sc.uu, i === Z.sucs.length - 1); });
       return r;
     };
     { const p2 = v => v == null ? '' : nf2.format(v * 100) + '%', dpp = v => v == null ? '' : `<span class="${v < 0 ? 'neg' : 'pos'}">${v > 0 ? '+' : ''}${nf2.format(v * 100)} pp</span>`;
@@ -14005,11 +14023,11 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
         return row(`<b>${nm}</b> · ${lbl} ${T.yP}`, sA, tA, p2) + row(`<b>${nm}</b> · ${lbl} ${T.yN}`, sB, tB, p2) + row(`<b>${nm}</b> · ${lv}`, m => sA(m) != null && sB(m) != null ? sB(m) - sA(m) : null, tA != null && tB != null ? tB - tA : null, dpp, ' sep'); };
       // 1) peso de cada región en el mercado nacional: transferencias de la región ÷ transferencias de todo Chile. No depende de los filtros (Manuel 04-12)
       z += `<tr class="zh"><td colspan="14">Share de la región en el mercado nacional <span class="muted" style="font-weight:500;font-size:11px">· transferencias de usados de la región ÷ transferencias de todo Chile · no cambia con los filtros</span></td></tr>`;
-      (T.regNac || []).forEach(o => { z += tri(esc(o.nm), 'Share', 'Variación share', o.reg, T.nat); });
+      (TZ.regNac || []).forEach(o => { z += tri(esc(o.nm), 'Share', 'Variación share', o.reg, T.nat); });
       // 2) share Americar en la región: venta Americar ÷ transferencias de la región (Los Ángeles: sobre su parte del Bío Bío) · sí cambia con el filtro de sucursal
       z += `<tr class="zh"><td colspan="14">Share Americar en la región <span class="muted" style="font-weight:500;font-size:11px">· UU Americar (según filtros) ÷ transferencias de la región</span></td></tr>`;
-      (T.zonas.length > 1 ? [...T.zonas, T.tot] : T.zonas).forEach(Z => { z += tri(esc(Z.name), 'Share Americar', 'Variación share Americar', Z.uu, Z.mkt); }); }
-    z += T.zonas.map(Z => block(Z)).join('') + block(T.tot, true);
+      (TZ.zonas.length > 1 ? [...TZ.zonas, TZ.tot] : TZ.zonas).forEach(Z => { z += tri(esc(Z.name), 'Share Americar', 'Variación share Americar', Z.uu, Z.mkt); }); }
+    z += TZ.zonas.map(Z => block(Z)).join('') + block(TZ.tot, true);
     $('mzTbl').innerHTML = z + '</tbody>';
     $('mzNote').textContent = 'Venta = UU Americar de la zona (Quiter + Llaima − NC) · share = venta ÷ mercado de la zona · variación share en puntos porcentuales vs año anterior' + (T.filled && T.filled.length ? ` · meses sin ventas en Quiter tomados de SHARE USADOS.xlsx: ${[...new Set(T.filled.map(x => x.split(' ').slice(0, -1).join(' ')))].join(', ')}` : '');
   }
