@@ -1279,7 +1279,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         </div>
         <div class="panel">
           <div class="panel-h"><h2 id="shrVTitle">Evolutivo · volumen realizado y share en la región</h2><span class="note">Barras = UU Americar de las sucursales elegidas · línea = share sobre las transferencias de su región · línea punteada = promedio de UU</span><div class="spacer" style="flex:1"></div><div class="seg" id="shrVSeg"></div></div>
-          <div style="padding:0 14px 6px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px"><span class="muted">Año:</span><div class="seg" id="shrVYear"></div><span class="muted">Mes:</span><div class="seg" id="shrVMes" style="flex-wrap:wrap"></div><span class="muted">(clic para sumar o quitar)</span></div>
+          <div style="padding:0 14px 6px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px"><span class="muted">Zona:</span><div class="seg" id="shrVZona" style="flex-wrap:wrap"></div><div class="seg" id="shrVSub" style="flex-wrap:wrap"></div></div><div style="padding:0 14px 6px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px"><span class="muted">Año:</span><div class="seg" id="shrVYear"></div><span class="muted">Mes:</span><div class="seg" id="shrVMes" style="flex-wrap:wrap"></div><span class="muted">(clic para sumar o quitar)</span></div>
           <div class="legend" id="shrVLegend" style="padding:0 14px"></div>
           <div class="chart-box"><div id="shrVChart"></div></div>
           <div class="tbl-wrap" style="max-height:420px"><table id="shrVTbl" class="stbl"></table></div>
@@ -6035,7 +6035,7 @@ const CORE = (() => {
       for (const [ck, d] of Object.entries(ZRC)) { const [z, r, con] = ck.split('|'); if (!ok(z, r)) continue;
         const o = by[con] || (by[con] = { name: con, zona: pretty(z), reg: r, d: {} }); for (const [k, v] of Object.entries(d)) o.d[k] = (o.d[k] || 0) + v; }
       return Object.values(by); };
-    return { hasData: true, M, natM, lastNat: natM[natM.length - 1] || null, rows, sucursales, hasSuc: Object.keys(ZRC).length > 0,
+    return { /*SHR_ZONAS*/ zr: Z, mr: MR, pres, hasData: true, M, natM, lastNat: natM[natM.length - 1] || null, rows, sucursales, hasSuc: Object.keys(ZRC).length > 0,
       regRows: { con: regRows(zones), sin: regRows(zones.filter(z => !isB2B(z))) },
       tot: { con: build(zones), sin: build(zones.filter(z => !isB2B(z))) },
       missing: Object.entries(missing).map(([r, s]) => ({ r, ks: [...s].sort((a, b) => a - b) })).sort((a, b) => a.r.localeCompare(b.r)) };
@@ -6107,8 +6107,9 @@ const CORE = (() => {
     const sNac = k => AM[k] != null && S.nat[k] ? AM[k] / S.nat[k] : null;
     const regTr = key => k => (S.reg[key] || {})[k] ?? null;
     const sucOf = key => (SR.find(r => r.key === key) || { sucs: [] }).sucs;
-    const LA = sucOf('BIO BIO').filter(id => zn(id) !== '' && !/concep/i.test(zn(id))), BB = sucOf('BIO BIO');
-    const partLA = k => { const b = UF(BB, k); return b ? UF(LA, k) / b : null; };
+    const LA = sucOf('BIO BIO').filter(id => /longitudinal/i.test(zn(id))), BB = sucOf('BIO BIO');
+    /*SHR_LA*/ const BB0 = ((S.regs.find(r => r.key === 'BIO BIO') || {}).sucs || []).filter(id => /longitudinal|concep/i.test(zn(id))), LA0 = BB0.filter(id => !/concep/i.test(zn(id)));
+    const partLA = k => { const b = UF(BB0, k); return b ? UF(LA0, k) / b : null; };
     const zDef = [{ name: 'Maule', key: 'MAULE', ids: sucOf('MAULE'), mk: regTr('MAULE') }, { name: 'Ñuble', key: 'NUBLE', ids: sucOf('NUBLE'), mk: regTr('NUBLE') },
       { name: 'Los Ángeles', key: 'LA', ids: LA, mk: k => { const t = regTr('BIO BIO')(k), p = partLA(k); return t != null && p != null ? t * p : null; }, part: partLA, nota: 'Mercado = Bío Bío × participación de Los Ángeles en la venta Americar del Bío Bío (Los Ángeles + Concepción)' }];
     const series = (fn, ys) => Object.fromEntries(ys.flatMap(YMs).map(k => [k, fn(k)]));
@@ -13831,6 +13832,54 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     $('mzTbl').innerHTML = z + '</tbody>';
     $('mzNote').textContent = 'Venta = UU Americar de la zona (Quiter + Llaima − NC) · share = venta ÷ mercado de la zona · variación share en puntos porcentuales vs año anterior' + (T.filled && T.filled.length ? ` · meses sin ventas en Quiter tomados de SHARE USADOS.xlsx: ${[...new Set(T.filled.map(x => x.split(' ').slice(0, -1).join(' ')))].join(', ')}` : '');
   }
+  /*SHR_ZONAS*/ let shrVZ = 'TOT', shrVZs = '', SHRZ_C = null, SHRZ_M = null;
+  function shrZonasData() {
+    if (SHRZ_M === MODEL && SHRZ_C) return SHRZ_C;
+    const SH = MODEL.share || {}, REG = SH.reg || {};
+    const zn = id => ((MODEL.sucursales.find(x => x.id === id) || {}).zona || '');
+    const uu = {}; for (const r of MODEL.sales) { const k = r.s + '|' + (r.y * 100 + r.m); uu[k] = (uu[k] || 0) + r.g; }
+    const U = (ids, k) => ids.reduce((t, id) => t + (uu[id + '|' + k] || 0), 0);
+    const rg = key => (SH.regs || []).find(r => r.key === key) || { sucs: [] };
+    const isL = id => /longitudinal/i.test(zn(id)), isC = id => /concep/i.test(zn(id));
+    const MA = rg('MAULE').sucs.filter(isL), NU = rg('NUBLE').sucs.filter(isL), LA = rg('BIO BIO').sucs.filter(isL), CC = rg('BIO BIO').sucs.filter(isC);
+    const ser = (yms, fU, fT) => yms.map(k => { const u = fU(k), t = fT(k); return { ym: k, y: Math.floor(k / 100), m: k % 100, Z: { uu: u, tr: t, s: t ? u / t : null } }; }).filter(e => e.Z.tr != null);
+    const tr = key => k => (REG[key] || {})[k] ?? null;
+    const pLA = k => { const a = U(LA, k), b = a + U(CC, k); return b ? a / b : null; };
+    const trLA = k => { const v = tr('BIO BIO')(k), p = pLA(k); return v == null || p == null ? null : v * p; };
+    const sum = fs => k => { let t = 0; for (const f of fs) { const v = f(k); if (v == null) return null; t += v; } return t; };
+    const Y1 = [...new Set((SH.regs || []).flatMap(r => Object.keys(REG[r.key] || {}).map(Number)))].sort((a, b) => a - b);
+    const Z = [];
+    if (MA.length + NU.length + LA.length) Z.push({ key: 'LON', name: 'Longitudinal', mk: 'Maule + Ñuble + Los Ángeles', src: 'dash', E: ser(Y1, k => U([...MA, ...NU, ...LA], k), sum([tr('MAULE'), tr('NUBLE'), trLA])),
+      subs: [{ key: 'NU', name: 'Ñuble', mk: 'Ñuble', E: ser(Y1, k => U(NU, k), tr('NUBLE')) }, { key: 'MA', name: 'Maule', mk: 'Maule', E: ser(Y1, k => U(MA, k), tr('MAULE')) },
+        { key: 'LA', name: 'Los Ángeles', mk: 'Bío Bío (parte Los Ángeles)', E: ser(Y1, k => U(LA, k), trLA) }].filter(o => o.E.some(e => e.Z.uu)) });
+    if (CC.length) Z.push({ key: 'CCP', name: 'Concepción', mk: 'Bío Bío', src: 'dash', E: ser(Y1, k => U(CC, k), tr('BIO BIO')), subs: [] });
+    const A = CORE.americarShare(MODEL);
+    if (A.hasData && A.zr) {
+      const MR = A.mr || {}, yrs = [...new Set(A.M.map(k => Math.floor(k / 100)))];
+      const regsOf = r => [...new Set(yrs.flatMap(y => (r.regs || {})[y] || []))].map(x => x.replace(' (sólo Los Ángeles)', ''));
+      const zSer = r => ser(A.M, k => r.d[k].uu, k => r.d[k].mp);
+      const regSer = (zs, rr) => ser(A.M, k => zs.reduce((t, z) => t + (((A.zr[z] || {})[rr] || {})[k] || 0), 0), k => (MR[rr] || {})[k] ?? null);
+      const lastRegs = r => { const ys = Object.keys(r.regs || {}).map(Number).sort((a, b) => b - a); for (const y of ys) if ((r.regs[y] || []).length) return r.regs[y].join(' + '); return '—'; };
+      const rm = A.rows.find(r => r.key === 'G:RM');
+      if (rm) Z.push({ key: 'RM', name: 'Metropolitana', mk: lastRegs(rm), src: 'amc', E: zSer(rm),
+        subs: A.rows.filter(r => /^ZONA RM (ORIENTE|PONIENTE)$/i.test(r.key)).sort((a, b) => a.key < b.key ? -1 : 1).map(r => ({ key: r.key, name: /ORIENTE/i.test(r.key) ? 'Oriente' : 'Poniente', mk: lastRegs(r), E: zSer(r) })) });
+      for (const r of A.rows) { if (r.b2b || r.key === 'G:RM' || /longitudinal|concep|^ZONA RM |METROPOLITANA/i.test(r.key)) continue;
+        const rs = regsOf(r);
+        Z.push({ key: r.key, name: r.name, mk: lastRegs(r), src: 'amc', E: zSer(r), subs: rs.length > 1 ? rs.map(rr => ({ key: 'R:' + rr, name: rr, mk: rr, E: regSer([r.key], rr) })) : [] }); }
+    }
+    SHRZ_M = MODEL; SHRZ_C = Z; return Z;
+  }
+  function shrZonasSel() {
+    const Z = shrZonasData(); if (shrVZ !== 'TOT' && !Z.some(z => z.key === shrVZ)) { shrVZ = 'TOT'; shrVZs = ''; }
+    const z = Z.find(x => x.key === shrVZ), sub = z && shrVZs ? z.subs.find(x => x.key === shrVZs) : null; if (z && shrVZs && !sub) shrVZs = '';
+    $('shrVZona').innerHTML = `<button data-g="TOT" class="${shrVZ === 'TOT' ? 'on' : ''}">Longitudinal + Concepción</button>` + Z.map(x => `<button data-g="${esc(x.key)}" class="${x.key === shrVZ ? 'on' : ''}">${esc(x.name)}</button>`).join('');
+    $('shrVZona').onclick = e => { const b = e.target.closest('button'); if (!b) return; shrVZ = b.dataset.g; shrVZs = ''; renderShr(); };
+    $('shrVSub').innerHTML = z && z.subs.length ? `<button data-g="" class="${!shrVZs ? 'on' : ''}">Toda la zona</button>` + z.subs.map(x => `<button data-g="${esc(x.key)}" class="${x.key === shrVZs ? 'on' : ''}">${esc(x.name)}</button>`).join('') : '';
+    $('shrVSub').onclick = e => { const b = e.target.closest('button'); if (!b) return; shrVZs = b.dataset.g; renderShr(); };
+    if (!z) return null;
+    const o = sub || z, lab = sub ? `${z.name} · ${sub.name}` : z.name;
+    return { E: o.E, mk: o.mk, lab: lab + (z.src === 'amc' ? ' (UU facturadas detalle_ventas)' : '') };
+  }
   function renderShr() {
     const S0 = CORE.shareMercado(MODEL, STATE);
     if (S0.sucAll) for (const s of [...SHR_SUC]) if (!S0.sucAll.includes(s)) SHR_SUC.delete(s);
@@ -13859,10 +13908,11 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     $('shrLegend2').innerHTML = `<span><i style="background:var(--s-proy)"></i>UU Americar</span><span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="var(--s-line)" stroke-width="2.5"/></svg>Transferencias región (eje derecho)</span>`;
     barLine($('shrChart2'), E, e => e[shrReg].uu, e => e[shrReg].tr, e => `<div class="h">${names[shrReg]} · ${MESES[e.m - 1]} ${e.y}</div><div class="r"><span>UU Americar</span><b class="num">${fInt(e[shrReg].uu)}</b></div><div class="r"><span>Transferencias</span><b class="num">${fInt(e[shrReg].tr)}</b></div><div class="r"><span>Share</span><b class="num">${fS(e[shrReg].s)}</b></div>`, S.ym);
     // evolutivo: volumen (UU) y share en la región de las sucursales elegidas
-    { const nm = k => k === 'TOT' ? (S.regs.length === 1 ? S.regs[0].name : 'Total regiones') : names[k];
-      $('shrVSeg').innerHTML = S.regs.length > 1 ? keys.map(k => `<button data-g="${k}" class="${k === shrVReg ? 'on' : ''}">${k === 'TOT' ? 'Total' : names[k]}</button>`).join('') : '';
+    const E0 = E, ZS = shrZonasSel();   /*SHR_ZONAS*/
+    { const E = ZS ? ZS.E : E0, nm = k => ZS ? ZS.mk : k === 'TOT' ? (S.regs.length === 1 ? S.regs[0].name : 'Total regiones') : names[k];
+      $('shrVSeg').innerHTML = !ZS && S.regs.length > 1 ? keys.map(k => `<button data-g="${k}" class="${k === shrVReg ? 'on' : ''}">${k === 'TOT' ? 'Total' : names[k]}</button>`).join('') : '';
       $('shrVSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; shrVReg = b.dataset.g; renderShr(); };
-      const kk = S.regs.length === 1 ? S.regs[0].key : shrVReg, lab = SHR_SUC.size ? [...SHR_SUC].join(' + ') : (STATE.suc || nm(kk));
+      const kk = ZS ? 'Z' : S.regs.length === 1 ? S.regs[0].key : shrVReg, lab = ZS ? ZS.lab : SHR_SUC.size ? [...SHR_SUC].join(' + ') : (STATE.suc || nm(kk));
       $('shrVTitle').textContent = `Evolutivo · volumen realizado y share en la región · ${lab}`;
       $('shrVLegend').innerHTML = `<span><i style="background:var(--s-proy)"></i>UU Americar</span><span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="var(--s-line)" stroke-width="2.5"/></svg>Share en ${esc(nm(kk))}</span>`;
       const yrs = [...new Set(E.map(e => e.y))];
