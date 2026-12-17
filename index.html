@@ -6073,8 +6073,8 @@ const CORE = (() => {
       const zs = [...new Set(R.sucs.map(zn))];
       for (const z of zs) {
         const ids = R.sucs.filter(id => zn(id) === z);
-        if (zs.length > 1) rows.push(mk(`${R.name} · ${/concep/i.test(z) ? 'Concepción' : z}`, 1, ids, tr, { reg: R.key, zona: z }));
-        for (const id of ids) rows.push(mk(id, 2, [id], tr, { reg: R.key, zona: z }));
+        if (zs.length > 1) rows.push(mk(`${R.name} · ${/concep/i.test(z) ? 'Concepción' : z}`, 1, ids, tr, { reg: R.key, zona: z, pNac: S.nat[ym] ? U(ids, ym) / S.nat[ym] : null }));   /*SHR_PNAC*/
+        for (const id of ids) rows.push(mk(id, 2, [id], tr, { reg: R.key, zona: z, pNac: S.nat[ym] ? U([id], ym) / S.nat[ym] : null }));
       }
     }
     const allIds = SR.flatMap(r => r.sucs);
@@ -13937,7 +13937,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       return `<tr class="${cls}"><td style="text-align:left;${pad}">${r.lvl === 2 ? esc(r.name) : `<b>${esc(r.name)}</b>`}</td><td class="num">${fInt(r.uu)}</td><td class="num">${fInt(r.tr)}</td><td class="num"><b>${fS(r.s)}</b></td>
         <td class="num">${fS(r.sMa)}</td><td class="num">${ppS(d(r.s, r.sMa))}</td><td class="num">${fS(r.sAa)}</td><td class="num">${ppS(d(r.s, r.sAa))}</td>
         <td class="num">${fInt(r.uuMa)}</td><td class="num">${vA(r.uu, r.uuMa)}</td><td class="num">${fInt(r.uuAa)}</td><td class="num">${vA(r.uu, r.uuAa)}</td><td class="num">${vA(r.tr, r.trAa)}</td>
-        <td class="num">${r.pNac != null ? fS(r.pNac) : ''}</td></tr>`; };
+        <td class="num">${r.pNac != null ? (r.lvl === 1 || r.lvl === 2 ? (r.pNac * 100).toLocaleString('es-CL', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' %' : fS(r.pNac)) : ''}</td></tr>`; };
     const head = `<thead><tr><th style="text-align:left">Región / Sucursal</th><th>UU</th><th>Transf.</th><th>Share</th><th>Share ${ymL(S.pm)}</th><th>Δ MA</th><th>Share ${ymL(S.pa)}</th><th>Δ AA</th><th>UU ${ymL(S.pm)}</th><th>Var. UU MA</th><th>UU ${ymL(S.pa)}</th><th>Var. UU AA</th><th>Var. mercado AA</th><th>% mercado nacional</th></tr></thead>`;
     $('shrTTitle').textContent = `Share por región y sucursal · ${MESES[S.m - 1]} ${S.y}`;
     $('shrTbl').innerHTML = head + `<tbody>${S.rows.map(tr).join('')}${tr(S.tot)}</tbody>`;
