@@ -1487,6 +1487,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
           <span style="flex-basis:100%;height:0"></span><b style="font-size:13px">Zonas:</b><div class="seg" id="nueZonF" style="flex-wrap:wrap"></div><span style="flex-basis:100%;height:0"></span><b style="font-size:13px">Regiones:</b><div class="seg" id="nueRegF" style="flex-wrap:wrap"></div><span class="note" id="nueRegFN"></span></div>
         <div class="panel" id="nueSubP" style="padding:8px 14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Vista:</b><div class="seg" id="nueSub"></div><span class="note" id="nueSubNote"></span></div>
         <div data-nsub="shr">
+          <div id="nxIns"></div>
           <div class="panel">
             <div class="panel-h"><h2 id="nxShrT">Share por región · evolutivo</h2><span class="note">Nuestras UU facturadas ÷ inscripciones de la región (ANAC; RVM en meses sin ANAC)</span></div>
             <div class="legend" id="nxShrLeg" style="padding:0 14px"></div>
@@ -5252,6 +5253,27 @@ const CORE = (() => {
       return { m: sumD(R.m, P.D), z, b, ven }; };
     return { P, on, vOk, atD, prevYM };
   }
+  /*NUE_RES*/ function nueResumen(model, f) {
+    const N = model.nuevos; if (!N || !N.mer) return null;
+    const CUT = nueCut(N, f), NRX = nueRegsAll(N), RSEL = nueRegSel(f);
+    const RK = NRX.filter(([k]) => RSEL ? RSEL.has(k) : f.zona ? norm(nueZonaOf(k)) === norm(f.zona) : !k.startsWith('R:')).map(r => r[0]);
+    const RN = Object.fromEntries(NRX), Y = f.y;
+    const zl = k => ['MAULE', 'NUBLE', 'LA'].includes(k) ? 'Longitudinal' : k === 'BIO' ? 'Concepción' : k === 'OH' ? "Rancagua (O'Higgins)" : nueZonaOf(k);
+    const groups = []; for (const k of RK) { const z = zl(k); let g = groups.find(x => x.name === z); if (!g) groups.push(g = { name: z, ks: [] }); g.ks.push(k); }
+    const zon = (k, ym) => N.zon[k] ? N.zon[k][ym] ?? null : null;
+    // marcas: nacional (ANAC / RVM) y nuestras UU en las regiones elegidas
+    const bN = {}; for (const [b0, o] of Object.entries(N.mar || {})) { if (b0 === 'OTROS') continue; const b = marcaC(b0); const q = bN[b] || (bN[b] = {}); for (const [k, v] of Object.entries(o)) q[k] = (q[k] || 0) + (v || 0); }
+    const bO = {}, bL = {};
+    for (const v of N.ventas || []) { if (!v.cuenta || !v.ym || !RK.includes(v.reg) || !CUT.vOk(v)) continue; const b = marcaC(v.marca), q = bO[b] || (bO[b] = {}); q[v.ym] = (q[v.ym] || 0) + v.uu; (bL[b + '|' + v.ym] || (bL[b + '|' + v.ym] = [])).push(v); }
+    const yms = y => Array.from({ length: 12 }, (_, i) => y * 100 + i + 1), Y2 = [...yms(Y - 1), ...yms(Y)];
+    const tot = o => Y2.reduce((t, k) => t + ((o || {})[k] || 0), 0);
+    let brands = Object.keys(bO).filter(b => bN[b] && tot(bO[b]) > 0);
+    if (!brands.length) brands = NUEVOS_MARCAS.filter(b => bN[b]);
+    brands.sort((a, b) => yms(Y).reduce((t, k) => t + (bN[b][k] || 0) - (bN[a][k] || 0), 0));
+    return { Y, RK, RN, groups, P: CUT.on && CUT.P ? CUT.P : null, mer: ym => N.mer[ym] ?? null, zon, brands, bNat: (b, ym) => (bN[b] || {})[ym] ?? null,
+      bOur: (b, ym) => (bO[b] || {})[ym] || 0, bList: (b, ym) => bL[b + '|' + ym] || [], marY: ym => Object.entries(N.mar || {}).filter(([b]) => b !== 'OTROS').map(([b, o]) => [b, o[ym] || 0]).filter(x => x[1]).sort((a, b) => b[1] - a[1]),
+      rvm: N.rvmD || {} };
+  }
   function nuevosAnalisis(model, f) {
     const N = model.nuevos; if (!N) return { hasData: false };
     const CUT = nueCut(N, f);
@@ -6178,7 +6200,7 @@ const CORE = (() => {
     return { hasData: true, ym, months, first, last, rows };
   }
 
-  return { nueRegsAll, nueZonaOf, nueZonas, npsPromotores, ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
+  return { nueResumen, nueRegsAll, nueZonaOf, nueZonas, npsPromotores, ncPend, ncKey, forumSuc, rutClean, oppsFor, factCreacion, leadMad, credAp, credTTL, leadsTaller, tallerLeads, leadsEnTallerSuc, ejecutivoFI, fiForum, gpAnalisis, gpComp, ejecutivoLeads, resumenVend, tcEjecutivo, evoDetalle, nuevosAnalisis, vppNuevos, nuevosMarcas, NUEVOS_MARCAS, cruceStock, prodMesCurso, shareMercado, americarShare, carteraCruce, clientesEmpresa, clientesEmpresaZonas, npsVenta, npsEvo, testcarVentas, rentabilidad, fichaVendedores, homologEj, xcPrune: () => XC.prune(), abastecimiento, perdidas, vppGestion, gestionLeads, rutClean, leadsGestion, diferencias, abiertas, riesgo, margen, mix, SLOG, SVEN, stock, ETAPAS, ETAPA_LBL, embudo, fyi, producto, periodo, AGING, composicion, MODEL_VERSION, CFG, norm, dim, openXlsx, readSheet, readGrid, buildModel, compute, habiles, evolutivo, caidas, productividad };
 })();
 
 
@@ -8682,6 +8704,35 @@ const CORE = (() => {
   }
   // ---------- Nuevos · rediseño 07-12 (sub-pestañas, share por región, mercado, mapa de calor de marcas, comunas) ----------
   let NX_SUB = 'shr', NX_PER = 'mes', NX_COMR = null; const NX_DD = {}; const NX_OPEN = new Set();
+  /*NUE_RES*/ let NXI_B = null;
+  // barras (una o más series por categoría) + línea opcional en una franja superior; todas las cifras rotuladas
+  function nxBL(box, cats, bars, line, opt = {}) {
+    if (!box) return; const W = Math.max(box.clientWidth || 1100, 640), n = cats.length, mg = { t: 10, r: 12, b: cats.some(c => c.sub) ? 34 : 22, l: 12 };
+    const lineTop = mg.t + 18, lineBot = line ? mg.t + 78 : mg.t, barTop = lineBot + (line ? 52 : 46), H = (line ? 360 : 300) + (mg.b - 22), base = H - mg.b, gw = (W - mg.l - mg.r) / Math.max(1, n);
+    const fb = opt.fb || (v => fInt(v)), nb = bars.length, bw = Math.min(44, gw * 0.84 / nb), mx = Math.max(1e-9, ...bars.flatMap(S => S.vals.map(v => Math.max(0, v || 0))));
+    const yB = v => base - Math.max(0, v) / mx * (base - barTop);
+    let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">`;
+    s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${base}" y2="${base}" stroke="var(--line)"/>`;
+    cats.forEach((c, i) => { const cx = mg.l + gw * i + gw / 2, x0 = cx - nb * bw / 2;
+      if (c.hl) s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${base - mg.t}" fill="var(--accent-soft)" opacity=".45"/>`;
+      bars.forEach((S, j) => { const v = S.vals[i]; if (v == null) return; const x = x0 + j * bw, y = yB(v), h = base - y, t = fb(v), tw = t.length * 6.3;
+        s += `<rect x="${x + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${Math.max(0, h)}" fill="${S.col}"><title>${esc(S.name)} · ${esc(c.lbl)} ${esc(c.sub || '')}: ${t}</title></rect>`;
+        if (tw <= bw + 2) s += `<text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${t}</text>`;
+        else if (h >= tw + 8) s += `<text transform="translate(${x + bw / 2 + 3.6},${y + 5}) rotate(90)" font-size="10.5" font-weight="700" fill="#fff">${t}</text>`;
+        else s += `<text transform="translate(${x + bw / 2 + 3.6},${y - 4}) rotate(-90)" font-size="10.5" font-weight="700" fill="var(--ink)">${t}</text>`; });
+      s += `<text x="${cx}" y="${base + 14}" text-anchor="middle" font-size="11" fill="var(--ink)">${esc(c.lbl)}</text>`;
+      if (c.sub) s += `<text x="${cx}" y="${base + 27}" text-anchor="middle" font-size="10.5" fill="var(--ink-3)">${esc(c.sub)}</text>`; });
+    if (line) { const L = line.vals.map((v, i) => v == null ? null : [mg.l + gw * i + gw / 2, v]).filter(Boolean);
+      if (L.length) { let lo = Math.min(...L.map(p => p[1])), hi = Math.max(...L.map(p => p[1])); if (hi - lo < 1e-6) { lo -= 0.01; hi += 0.01; }
+        const yL = v => lineBot - (v - lo) / (hi - lo) * (lineBot - lineTop), col = line.col || '#1e293b';
+        if (line.sign && lo < 0 && hi > 0) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${yL(0)}" y2="${yL(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+        // tramos solo entre meses consecutivos con dato
+        let seg = []; const segs = []; line.vals.forEach((v, i) => { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([mg.l + gw * i + gw / 2, yL(v)]); }); if (seg.length) segs.push(seg);
+        for (const g of segs) if (g.length > 1) s += `<path d="${smoothPath(g)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+        for (const [x, v] of L) { const c2 = line.sign ? (v < 0 ? 'var(--bad,#dc2626)' : 'var(--good,#16a34a)') : col;
+          s += `<circle cx="${x}" cy="${yL(v)}" r="3.6" fill="${c2}"/><text x="${x}" y="${yL(v) - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${c2}" paint-order="stroke" stroke="var(--surface,#fff)" stroke-width="3.5" stroke-linejoin="round">${line.fmt(v)}</text>`; } } }
+    box.innerHTML = s + '</svg>';
+  }
   const NX_COL = { BIO: '#2563eb', LA: '#0d9488', MAULE: '#ea580c', NUBLE: '#7c3aed', OH: '#7f7f7f', TOT: '#1e293b' };
   /*NUE_ZONAS*/ ['Metropolitana', 'Valparaíso', 'Araucanía', 'Los Ríos', 'Los Lagos', 'Coquimbo', 'Antofagasta', 'Tarapacá', 'Atacama', 'Arica y Parinacota', 'Magallanes', 'Aysén', "O'Higgins", 'Maule', 'Ñuble', 'Bío Bío']
     .forEach((r, i) => { NX_COL['R:' + r] = ['#dc2626', '#ca8a04', '#16a34a', '#0891b2', '#9333ea', '#be185d', '#65a30d', '#b45309', '#4f46e5', '#0f766e', '#a21caf', '#475569'][i % 12]; });
@@ -8730,6 +8781,82 @@ const CORE = (() => {
     if (X.tot) { const T = X.tot, vA = T.mktAa ? T.mkt / T.mktAa - 1 : null, uA = T.uuAa ? T.uu / T.uuAa - 1 : null;
       $('xKpis').insertAdjacentHTML('afterbegin', kcard(fInt(T.mkt), `Mercado zonas · ${ymL2(X.ref)} · AA ${vA == null ? '—' : `<span class="${signCls(vA)}">${fSignedPct(vA)}</span>`}`, 'Inscripciones de autos nuevos en las regiones de la zona (ANAC; RVM en meses sin ANAC)') +
         kcard(fInt(T.uu), `Nuestras UU · ${ymL2(X.ref)} · AA ${uA == null ? '—' : `<span class="${signCls(uA)}">${fSignedPct(uA)}</span>`}`, 'UU facturadas (estado CERRADA; las NC restan) en las regiones de la zona', 'var(--s-proy)')); }
+    /*NUE_RES*/ if (NX_SUB === 'shr') try { nxResumen(); } catch (e) { console.warn('nxResumen', e); }
+    function nxResumen() {
+      const R = CORE.nueResumen(MODEL, STATE), box = $('nxIns'); if (!R) { box.innerHTML = ''; return; }
+      const Y = R.Y, Yp = Y - 1, ymsY = y => Array.from({ length: 12 }, (_, i) => y * 100 + i + 1), MY = ymsY(Y), MP = ymsY(Yp);
+      const isP = k => R.P && k === R.P.ym, star = k => isP(k) ? '*' : '';
+      const vP = v => v == null || !isFinite(v) ? '<span class="muted">—</span>' : `<span class="${signCls(v)}">${v > 0 ? '+' : ''}${nf1.format(v * 100)} %</span>`;
+      const pc = v => v == null || !isFinite(v) ? '—' : nf1.format(v * 100) + ' %';
+      const dd = (key, html) => `<span class="nxi-dd" data-dd="${esc(key)}" style="cursor:pointer;border-bottom:1px dotted var(--ink-3)">${html}</span>`;
+      // último mes completo del año (para acumulado comparable)
+      const okY = MY.filter(k => R.mer(k) != null && !isP(k)), lastC = okY.length ? okY[okY.length - 1] : null, accK = lastC ? MY.filter(k => k <= lastC) : [];
+      const accL = lastC ? `Acum. ene–${MES3[lastC % 100 - 1]}` : 'Acum.';
+      const sumF = (f, ks) => { let t = 0, ok = false; for (const k of ks) { const v = f(k); if (v != null) { t += v; ok = true; } } return ok ? t : null; };
+      // bloque de 3 filas (año ant., año, variación) para una serie f(ym)
+      const rows3 = (lbl, f, ddk, lvl) => { const pad = lvl ? 'padding-left:22px' : '', b = lvl ? '' : 'font-weight:700';
+        const cP = MP.map(k => { const v = f(k); return `<td class="num">${v == null ? '' : ddk ? dd(ddk + '|' + k, fInt(v)) : fInt(v)}</td>`; }).join('');
+        const cY = MY.map(k => { const v = f(k); return `<td class="num">${v == null ? '' : (ddk ? dd(ddk + '|' + k, fInt(v)) : fInt(v)) + star(k)}</td>`; }).join('');
+        const cV = MY.map((k, i) => { const a = f(k), p = f(MP[i]); return `<td class="num">${a == null || !p || isP(k) ? '' : vP(a / p - 1)}</td>`; }).join('');
+        const aY = sumF(f, accK), aP = sumF(f, accK.map(k => k - 100)), tP = sumF(f, MP), tY = sumF(f, MY);
+        return `<tr class="${lvl ? 'l2' : 'l1'}"><td style="text-align:left;${pad};${b}">${esc(lbl)} · ${Yp}</td>${cP}<td class="num">${aP == null ? '' : fInt(aP)}</td><td class="num"><b>${tP == null ? '' : fInt(tP)}</b></td></tr>` +
+          `<tr class="${lvl ? 'l2' : 'l1'}" style="background:var(--surface-2,#f1f5f9)"><td style="text-align:left;${pad};${b}">${esc(lbl)} · ${Y}</td>${cY}<td class="num">${aY == null ? '' : fInt(aY)}</td><td class="num"><b>${tY == null ? '' : fInt(tY)}</b></td></tr>` +
+          `<tr class="${lvl ? 'l2' : 'l1'}"><td style="text-align:left;${pad};${b}">Var. ${esc(lbl)}</td>${cV}<td class="num">${aY != null && aP ? vP(aY / aP - 1) : ''}</td><td></td></tr>`; };
+      const head = `<thead><tr><th style="text-align:left">Inscripciones</th>${MES3.map(m => `<th>${m}</th>`).join('')}<th title="Meses completos del año, comparados con los mismos meses del año anterior">${accL}</th><th>Total año</th></tr></thead>`;
+      const noteP = R.P ? ` · * ${MES3[R.P.ym % 100 - 1]} ${Math.floor(R.P.ym / 100)} parcial (RVM al día ${R.P.D}), sin variación` : '';
+      const legBL = (a, b2, ln) => `<span><i style="background:#a3adb8"></i>${a}</span><span><i style="background:var(--s-meta,#1d4ed8)"></i>${b2}</span>` + (ln ? `<span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="#1e293b" stroke-width="2.5"/></svg>${ln}</span>` : '');
+      const zTot = ks => k => { let t = 0; for (const r of ks) { const v = R.zon(r, k); if (v == null) return null; t += v; } return t; };
+      const selTot = zTot(R.RK);
+      const marB = R.brands, bSel = NXI_B && (NXI_B === '__all' || marB.includes(NXI_B)) ? NXI_B : (marB[0] || '__all');
+      const bNat = (b, k) => b === '__all' ? sumF(x => R.bNat(x, k), marB) : R.bNat(b, k), bOur = (b, k) => b === '__all' ? marB.reduce((t, x) => t + R.bOur(x, k), 0) : R.bOur(b, k);
+      const bLbl = b => b === '__all' ? 'Nuestras marcas' : b;
+      // tabla de marcas (año Y)
+      const mRows = marB.map(b => { const tU = sumF(k => R.bNat(b, k), MY), tM = sumF(k => R.bNat(b, k) == null ? null : R.mer(k), MY);
+        return `<tr class="l1"><td style="text-align:left;font-weight:700" colspan="14">${esc(b)}</td></tr>` +
+          `<tr class="l2"><td style="text-align:left;padding-left:22px">UU nacionales</td>${MY.map(k => { const v = R.bNat(b, k); return `<td class="num">${v == null ? '' : dd('b|' + b + '|' + k, fInt(v)) + star(k)}</td>`; }).join('')}<td class="num"><b>${tU == null ? '' : fInt(tU)}</b></td></tr>` +
+          `<tr class="l2"><td style="text-align:left;padding-left:22px">Share nacional</td>${MY.map(k => { const v = R.bNat(b, k), m = R.mer(k); return `<td class="num">${v == null || !m ? '' : pc(v / m)}</td>`; }).join('')}<td class="num"><b>${tU != null && tM ? pc(tU / tM) : ''}</b></td></tr>`; }).join('');
+      const tU = k => sumF(x => R.bNat(x, k), marB), tUa = sumF(tU, MY), tMa = sumF(k => tU(k) == null ? null : R.mer(k), MY);
+      const mTot = `<tr class="tot"><td style="text-align:left"><b>Suma de UU</b></td>${MY.map(k => { const v = tU(k); return `<td class="num"><b>${v == null ? '' : fInt(v) + star(k)}</b></td>`; }).join('')}<td class="num"><b>${tUa == null ? '' : fInt(tUa)}</b></td></tr>` +
+        `<tr class="tot"><td style="text-align:left"><b>Share nacional</b></td>${MY.map(k => { const v = tU(k), m = R.mer(k); return `<td class="num"><b>${v == null || !m ? '' : pc(v / m)}</b></td>`; }).join('')}<td class="num"><b>${tUa != null && tMa ? pc(tUa / tMa) : ''}</b></td></tr>`;
+      const zNames = R.groups.map(g => g.name).join(' + ') || 'zonas';
+      box.innerHTML =
+        `<div class="panel"><div class="panel-h"><h2>Inscripciones nacionales · ${Y} vs ${Yp}</h2><span class="note">Autos nuevos inscritos en todo Chile (ANAC; RVM en meses sin ANAC)${noteP} · clic en un número: marcas del mes</span></div>` +
+        `<div class="tbl-wrap" style="max-height:none"><table id="nxiNat" class="stbl">${head}<tbody>${rows3('Nacional', R.mer, 'n')}</tbody></table></div>` +
+        `<div class="legend" style="padding:0 14px">${legBL('Inscripciones ' + Yp, 'Inscripciones ' + Y, 'Variación % vs ' + Yp)}</div><div class="chart-box"><div id="nxiNatC"></div></div></div>` +
+        `<div class="panel"><div class="panel-h"><h2>Inscripciones en las regiones de nuestras zonas · ${esc(zNames)}</h2><span class="note">Según el segmentador de Zonas / Regiones${noteP} · clic en un número: marcas de la región en el mes (meses RVM)</span></div>` +
+        `<div class="tbl-wrap" style="max-height:none"><table id="nxiReg" class="stbl">${head.replace('>Inscripciones<', '>Zona / región<')}<tbody>` +
+        R.groups.map(g => rows3(g.name, zTot(g.ks), null, 0) + (g.ks.length > 1 || R.RN[g.ks[0]] !== g.name ? g.ks.map(k => rows3(R.RN[k] || k, ym => R.zon(k, ym), 'r|' + k, 1)).join('') : '')).join('') +
+        (R.groups.length > 1 ? rows3('Total zonas', selTot, null, 0) : '') + `</tbody></table></div>` +
+        `<div class="legend" style="padding:0 14px">${legBL(esc(zNames) + ' ' + Yp, esc(zNames) + ' ' + Y, 'Variación % vs ' + Yp)}</div><div class="chart-box"><div id="nxiRegC"></div></div></div>` +
+        `<div class="panel"><div class="panel-h"><h2>Nuestras marcas · UU nacionales y share ${Y}</h2><span class="note">Marcas que vendemos en ${esc(zNames)} · share = UU nacionales de la marca ÷ inscripciones nacionales${noteP} · clic en las UU: nuestras facturas de la marca en el mes</span></div>` +
+        `<div class="tbl-wrap" style="max-height:none"><table id="nxiMar" class="stbl"><thead><tr><th style="text-align:left">Marca</th>${MES3.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${mRows}${mTot}</tbody></table></div></div>` +
+        `<div class="panel"><div class="panel-h"><h2>Evolutivo de la marca · ${esc(bLbl(bSel))}</h2><span class="note">${Yp} y ${Y}</span></div>` +
+        `<div style="padding:4px 14px 8px"><div class="seg" id="nxiB" style="flex-wrap:wrap"><button data-b="__all" class="${bSel === '__all' ? 'on' : ''}">Nuestras marcas</button>${marB.map(b => `<button data-b="${esc(b)}" class="${b === bSel ? 'on' : ''}">${esc(b)}</button>`).join('')}</div></div>` +
+        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">1 · ${esc(bLbl(bSel))} a nivel nacional</h2><span class="note">Barras = UU inscritas en Chile · línea = share sobre las inscripciones nacionales</span></div><div class="chart-box"><div id="nxiB1"></div></div>` +
+        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">2 · Nuestras ventas de ${esc(bLbl(bSel))} en ${esc(zNames)}</h2><span class="note">UU facturadas (las NC restan)</span></div><div class="chart-box"><div id="nxiB2"></div></div>` +
+        `<div class="panel-h" style="border-top:1px solid var(--line)"><h2 style="font-size:14px">3 · Nuestra participación en ${esc(bLbl(bSel))}</h2><span class="note">Nuestras UU ÷ UU de la marca a nivel nacional</span></div><div class="chart-box"><div id="nxiB3"></div></div></div>`;
+      // gráficos
+      const catsY = MY.map(k => ({ lbl: MES3[k % 100 - 1] + star(k), hl: isP(k) }));
+      const varL = f => MY.map((k, i) => { const a = f(k), p = f(MP[i]); return a == null || !p || isP(k) ? null : a / p - 1; });
+      const ser = f => ks => ks.map(k => f(k));
+      nxBL($('nxiNatC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: ser(R.mer)(MP) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: ser(R.mer)(MY) }], { vals: varL(R.mer), fmt: v => `${v > 0 ? '+' : ''}${nf1.format(v * 100)}%`, sign: true });
+      nxBL($('nxiRegC'), catsY, [{ name: String(Yp), col: '#a3adb8', vals: ser(selTot)(MP) }, { name: String(Y), col: 'var(--s-meta,#1d4ed8)', vals: ser(selTot)(MY) }], { vals: varL(selTot), fmt: v => `${v > 0 ? '+' : ''}${nf1.format(v * 100)}%`, sign: true });
+      const K2 = [...MP, ...MY].filter(k => R.mer(k) != null || bOur(bSel, k)), cats2 = K2.map((k, i) => ({ lbl: MES3[k % 100 - 1] + star(k), sub: i === 0 || k % 100 === 1 ? String(Math.floor(k / 100)) : '', hl: isP(k) }));
+      nxBL($('nxiB1'), cats2, [{ name: 'UU nacionales', col: '#64748b', vals: K2.map(k => bNat(bSel, k)) }], { vals: K2.map(k => { const v = bNat(bSel, k), m = R.mer(k); return v == null || !m ? null : v / m; }), fmt: v => nf1.format(v * 100) + '%', col: '#db2777' });
+      nxBL($('nxiB2'), cats2, [{ name: 'Nuestras UU', col: 'var(--s-proy,#2563eb)', vals: K2.map(k => bOur(bSel, k)) }], null);
+      nxBL($('nxiB3'), cats2, [{ name: 'Participación', col: '#0d9488', vals: K2.map(k => { const n = bNat(bSel, k); return n ? bOur(bSel, k) / n : null; }) }], null, { fb: v => nf1.format(v * 100) + '%' });
+      $('nxiB').onclick = e => { const b = e.target.closest('button[data-b]'); if (!b) return; NXI_B = b.dataset.b; nxResumen(); };
+      // detalle al pinchar
+      box.querySelectorAll('table').forEach(t => t.onclick = e => { const el = e.target.closest('.nxi-dd'); if (!el) return; const key = el.dataset.dd, tr = el.closest('tr');
+        const open = tr.nextElementSibling && tr.nextElementSibling.classList.contains('nxi-kid') && tr.nextElementSibling.dataset.k === key; box.querySelectorAll('tr.nxi-kid').forEach(x => x.remove()); if (open) return;
+        const [ty, a, b2] = key.split('|'), ym = +(b2 || a); let det = '';
+        const pills = L => L.slice(0, 30).map(([n, v]) => `<span class="pill" style="font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 8px">${esc(n)} <b>${fInt(v)}</b></span>`).join(' ');
+        if (ty === 'n') { const L = R.marY(ym); det = `<b>Inscripciones nacionales ${MES3[ym % 100 - 1]} ${Math.floor(ym / 100)} · marcas</b><div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px">${L.length ? pills(L) : '<span class="muted">sin detalle por marca</span>'}</div>`; }
+        else if (ty === 'r') { const D = R.rvm[ym], o = D && D.rb && D.rb[a]; const L = o ? Object.entries(o).sort((x, y) => y[1] - x[1]) : [];
+          det = `<b>${esc(R.RN[a] || a)} · ${MES3[ym % 100 - 1]} ${Math.floor(ym / 100)} · marcas inscritas</b><div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px">${L.length ? pills(L) : '<span class="muted">sin detalle por marca (ANAC trae solo el total de la región; el detalle viene del RVM)</span>'}</div>`; }
+        else if (ty === 'b') { const L = R.bList(a, ym), n = R.bNat(a, ym); det = ventasDet(L, `${esc(a)} · ${MES3[ym % 100 - 1]} ${Math.floor(ym / 100)} · nuestras facturas en ${esc(zNames)}${n ? ' · participación ' + pc(L.reduce((t, v) => t + v.uu, 0) / n) + ' de ' + fInt(n) + ' UU nacionales' : ''}`); }
+        tr.insertAdjacentHTML('afterend', `<tr class="kid nxi-kid" data-k="${esc(key)}"><td colspan="${tr.children.length}" style="text-align:left;white-space:normal;padding:8px 12px">${det}</td></tr>`); });
+    }
     const keys = [...RK, 'TOT'], nm = k => k === 'TOT' ? 'Total zonas' : RN[k];
     if (NX_SUB === 'shr' && X.ref) try {
       const MS = STATE.nueMarca, skip = MS === 'TOTAL' || MS === 'OTRAS', one = MS && MS !== 'NUESTRAS' && !skip ? (NX_MN[MS] || MS) : null;
