@@ -2718,10 +2718,10 @@ const CORE = (() => {
     const ZCIA = [[/subasta|b2b/, 'B2B', 'B2B'], [/osorno/, 'Sur', 'Osorno'], [/puerto montt|pto\.? montt/, 'Sur', 'Puerto Montt'],
       [/valdivia|picarte/, 'Temuco - Valdivia', 'Valdivia'], [/temuco|tolosa|hochstetter|caupolican/, 'Temuco - Valdivia', 'Temuco'], [/animas/, 'Temuco - Valdivia', 'Valdivia'],
       [/florida|vicuna mackenna/, 'Metropolitana', 'Santiago'], [/castro/, 'Sur', 'Castro'], [/vina del mar|limac/, 'Metropolitana', 'Viña del Mar'], [/san felipe/, 'Metropolitana', 'San Felipe'],
-      [/la reina|las reina|movicenter|carshopping|cerrillos|autopark|miguel carrer|pajarito|maipu|chacabuco 255|bilbao|las condes|vitacura|cobres|padre hur|dehesa|delano|rodeo|chicureo|portales|san bernardo/, 'Metropolitana', 'Santiago']];
+      [/la reina|las reina|movicenter|carshopping|cerrillos|autopark|miguel carrer|pajarito|maipu|chacabuco 255|bilbao|las condes|vitacura|cobres|padre hur|dehesa|delano|rodeo|chicureo|portales|san bernardo|san bdo/, 'Metropolitana', 'Santiago']];
     const zCia = label => { const n = norm(label); const x = ZCIA.find(z => z[0].test(n)); return x ? { zona: x[1], ciudad: x[2] } : null; };
     function ensureUnknown(label, noCount) {
-      if (byKey['prat'] && /concepcion.*(arturo|prat)/.test(norm(label))) return byKey['prat'];
+      if (byKey['prat'] && (/concepcion.*(arturo|prat)/.test(norm(label)) || /^usados prat\b/.test(norm(label)))) return byKey['prat'];   // VPP_ZONAS2
       const id = label + ' (sin homologar)';
       if (!byKey[norm(id)]) {
         const zc = zCia(label);
