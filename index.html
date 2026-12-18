@@ -1135,6 +1135,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
           <div class="chart-box"><div id="vppCvChart"></div></div>
           <div class="tbl-wrap" style="max-height:none;margin-top:6px"><table id="vppCvTbl" class="stbl cmp"></table></div>
           <div class="note" id="vppCvNote" style="margin-top:6px"></div>
+          <div style="margin-top:16px"><div class="panel-h" style="padding:0 0 6px"><h2 style="font-size:14px">Evolutivo mensual por zona</h2><div class="spacer" style="flex:1"></div><div class="seg" id="vzMet"></div></div><div class="tbl-wrap" style="max-height:none"><table id="vzTbl" class="stbl cmp"></table></div><div class="note" id="vzNote" style="margin-top:6px"></div></div>
         </div>
       <div class="panel">
         <div class="panel-h"><h2 id="vqTitle">VPP sobre la venta · evolutivo</h2><div class="legend" id="vqLeg"></div><div class="spacer" style="flex:1"></div>
@@ -2716,7 +2717,7 @@ const CORE = (() => {
     /* Concepción y Longitudinal no se tocan: sus sucursales vienen de HOMOLOGADOS (una no homologada, ej. Concepción Prat, queda en Sin zona para no cambiar los números de la zona) */
     const ZCIA = [[/subasta|b2b/, 'B2B', 'B2B'], [/osorno/, 'Sur', 'Osorno'], [/puerto montt|pto\.? montt/, 'Sur', 'Puerto Montt'],
       [/valdivia|picarte/, 'Temuco - Valdivia', 'Valdivia'], [/temuco|tolosa|hochstetter|caupolican/, 'Temuco - Valdivia', 'Temuco'], [/animas/, 'Temuco - Valdivia', 'Valdivia'],
-      [/vina del mar|limac/, 'Metropolitana', 'Viña del Mar'], [/san felipe/, 'Metropolitana', 'San Felipe'],
+      [/florida|vicuna mackenna/, 'Metropolitana', 'Santiago'], [/castro/, 'Sur', 'Castro'], [/vina del mar|limac/, 'Metropolitana', 'Viña del Mar'], [/san felipe/, 'Metropolitana', 'San Felipe'],
       [/la reina|las reina|movicenter|carshopping|cerrillos|autopark|miguel carrer|pajarito|maipu|chacabuco 255|bilbao|las condes|vitacura|cobres|padre hur|dehesa|delano|rodeo|chicureo|portales|san bernardo/, 'Metropolitana', 'Santiago']];
     const zCia = label => { const n = norm(label); const x = ZCIA.find(z => z[0].test(n)); return x ? { zona: x[1], ciudad: x[2] } : null; };
     function ensureUnknown(label, noCount) {
@@ -3504,7 +3505,7 @@ const CORE = (() => {
       }
       for (const { r, ts, pat, A } of byK.values()) { const trS = [...A.values()].reduce((t, x) => t + x, 0), trN = A.size;
         const sRaw = String(getCol(r, 'Sucursal de venta') ?? getCol(r, 'Oportunidad.Sucursal') ?? '').trim();
-        const s = byLlaima[norm(sRaw)] || byKey[norm(sRaw)] || byName[norm(sRaw)];
+        const s = byLlaima[norm(sRaw)] || byKey[norm(sRaw)] || byName[norm(sRaw)] || (/usados|subasta|b2b/i.test(sRaw) ? llUnk(sRaw) : null);   // VPP_ZONAS
         const et0 = String(getCol(r, 'Etapa Oportunidad de compra') ?? '').trim(), dt0 = new Date(ts);
         if (!s && sRaw && !/usados|olx/i.test(sRaw)) {   // concesionario de NUEVOS → VPP nuevos
           vppNraw.push({ ts, y: dt0.getUTCFullYear(), m: dt0.getUTCMonth() + 1, d: dt0.getUTCDate(), sRaw, pat: pat || `#${ts}`, et: et0,
@@ -10330,7 +10331,7 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
   // ---------- Evolutivo de penetración genérico: año elegido vs año anterior, por mes o trimestre, con segmentadores ----------
   // cfg: { pre, title, yrs[], sucAll[], data(Y, Y0, selSet|null) → { [y]: Array(12) de { n, t, s } } (n = UU, t = numerador, s = parte de t), nm: { n, t, s, o }, note }
   const PEN_ST = {};
-  const penFilt = () => { const st = STATE; return s => (!st.zona || fIn(st.zona, s.zona)) && (!st.jefe || fIn(st.jefe, s.jefe)) && (!st.ciudad || fIn(st.ciudad, s.ciudad)) && (!st.suc || fIn(st.suc, s.id)); };
+  const penFilt = () => { const st = TAB === 'vpp' && VZ.size ? vzF() : STATE; return s => (!st.zona || fIn(st.zona, s.zona)) && (!st.jefe || fIn(st.jefe, s.jefe)) && (!st.ciudad || fIn(st.ciudad, s.ciudad)) && (!st.suc || fIn(st.suc, s.id)); };
   function penEvo(cfg) {
     const pre = cfg.pre, Z = PEN_ST[pre] || (PEN_ST[pre] = { Y: null, V: 'mes', P: null, S: null }), st = STATE, rr = () => penEvo(cfg.re ? cfg.re() : cfg);
     const box = $(pre + 'Chart'); if (!box) return;
@@ -13809,7 +13810,47 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       { k: 'ge', t: 'GestPark: estado', l: 1, f: r => tone(r.ge, /^Sucursal/) }, { k: 'gs', t: 'GestPark: ubicación', l: 1, v: r => r.ex ? r.ex.ubi : '', f: r => r.ex ? esc(r.ex.ubi || r.ex.s) : '—' },
       { k: 'gum', t: 'GestPark: último mov.', v: r => r.ex ? r.ex.um || 0 : 0, f: r => r.ex ? kL(r.ex.um) : '—' }], D, null, { k: 'ts', asc: false });
   }
-  function renderVpp() { const G = CORE.vppGestion(MODEL, STATE); renderVppX('vpp', G); if (G.hasData && G.has.cur) { renderVppSub(G); renderVppLog(G); } try { renderVppPen(); } catch (e) { console.error(e); } }
+  const VZ = new Set(), VZOPEN = new Set(); let VZ_MET = 'tas';   // VPP_ZONAS
+  const vzF = () => VZ.size ? { ...STATE, zona: [...VZ].join('|') } : STATE;
+  const vzZonas = () => { const sm = Object.fromEntries(MODEL.sucursales.map(x => [x.id, x])), Z = new Map();
+    for (const r of MODEL.vpp || []) { const z = (sm[r.s] || {}).zona || 'Sin zona'; Z.set(z, (Z.get(z) || 0) + 1); }
+    const ord = ['Longitudinal', 'CONCEPCION', 'Metropolitana', 'Temuco - Valdivia', 'Sur', 'B2B'];
+    return [...Z.keys()].sort((a, b) => ((ord.indexOf(a) + 1) || 99) - ((ord.indexOf(b) + 1) || 99) || a.localeCompare(b)); };
+  function vzBars() {
+    const Z = vzZonas(), h = `<span class="muted" style="font-size:11px;margin-right:4px" title="Manda sobre el filtro Zona en la pestaña VPP">Zonas:</span><button data-z="" class="${VZ.size ? '' : 'on'}">Todas</button>` +
+      Z.map(z => `<button data-z="${esc(z)}" class="${VZ.has(z) ? 'on' : ''}">${esc(z)}</button>`).join('');
+    document.querySelectorAll('#vppBody .panel, #tab-vpp .panel').forEach(pn => { const ph = pn.querySelector(':scope > .panel-h'); if (!ph) return;
+      let b = pn.querySelector(':scope > .vzBar'); if (!b) { b = document.createElement('div'); b.className = 'vzBar sumBar'; ph.after(b); }
+      if (b.innerHTML !== h) b.innerHTML = h;
+      b.onclick = e => { const x = e.target.closest('button'); if (!x) return; const z = x.dataset.z; if (!z) VZ.clear(); else VZ.has(z) ? VZ.delete(z) : VZ.add(z); renderTab(); }; });
+  }
+  function renderVzEvo() {
+    const tb = $('vzTbl'); if (!tb) return;
+    const y = STATE.y, mE = STATE.m, base = { ...STATE, zona: null, jefe: null, ciudad: null, suc: null };
+    const MET = [['tas', 'Tasaciones'], ['insp', 'Inspecciones'], ['vpp', 'VPP (tomas)'], ['rTI', '% tasación → inspección'], ['rIV', '% inspección → toma'], ['rVV', 'Tasa de toma (VPP ÷ venta)'], ['ven', 'Ventas UU']];
+    const seg = $('vzMet'); seg.innerHTML = MET.map(([k, l]) => `<button data-k="${k}" class="${VZ_MET === k ? 'on' : ''}">${l.replace(' (VPP ÷ venta)', '')}</button>`).join('');
+    seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; VZ_MET = b.dataset.k; renderVzEvo(); };
+    const PCT = { rTI: ['insp', 'tas'], rIV: ['vpp', 'insp'], rVV: ['vpp', 'ven'] }, pk = PCT[VZ_MET];
+    const ser = f => { const G = CORE.vppGestion(MODEL, f), M = Array.from({ length: mE }, () => ({ tas: 0, insp: 0, vpp: 0, ven: 0 }));
+      for (const o of (G.evo || [])) if (o.y === y && o.m <= mE) M[o.m - 1] = o;
+      const Y = M.reduce((a, o) => { for (const k of ['tas', 'insp', 'vpp', 'ven']) a[k] += o[k] || 0; return a; }, { tas: 0, insp: 0, vpp: 0, ven: 0 }); return [...M, Y]; };
+    const cell = (o, b) => { const st = b ? ' style="font-weight:700"' : '';
+      if (!pk) return `<td${st}>${o.tas || o.ven ? fInt(o[VZ_MET] || 0) : '—'}</td>`;
+      const a = o[pk[0]] || 0, d = o[pk[1]] || 0; return `<td${st}>${d ? `${fPct(a / d)}<br><span class="muted" style="font-size:10.5px">${fInt(a)} / ${fInt(d)}</span>` : '—'}</td>`; };
+    const Z = VZ.size ? vzZonas().filter(z => VZ.has(z)) : vzZonas(), sm = MODEL.sucursales;
+    const sucDe = z => [...new Set((MODEL.vpp || []).filter(r => r.y === y && ((sm.find(x => x.id === r.s) || {}).zona || 'Sin zona') === z).map(r => r.s))].sort();
+    let body = '';
+    for (const z of Z) { const op = VZOPEN.has(z), R = ser({ ...base, zona: z });
+      body += `<tr class="clk${op ? ' sel' : ''}" data-z="${esc(z)}" style="cursor:pointer"><td style="text-align:left"><span style="display:inline-block;width:12px">${op ? '▾' : '▸'}</span><b>${esc(z)}</b></td>${R.map((o, i) => cell(o, i === mE)).join('')}</tr>`;
+      if (op) for (const id of sucDe(z)) { const RS = ser({ ...base, suc: id }); if (!RS[mE].tas && !RS[mE].ven) continue;
+        body += `<tr class="sub"><td style="text-align:left;padding-left:26px;font-size:12px">${esc(id.replace(/\s*\(sin homologar\)$/, '').replace(/^usados\s+/i, ''))}</td>${RS.map((o, i) => cell(o, i === mE)).join('')}</tr>`; } }
+    const RT = ser({ ...base, zona: Z.join('|') });
+    body += `<tr class="tot"><td style="text-align:left"><b>Total${VZ.size ? ' zonas elegidas' : ''}</b></td>${RT.map(o => cell(o, true)).join('')}</tr>`;
+    tb.innerHTML = `<thead><tr><th style="text-align:left">${y} · ${MET.find(m => m[0] === VZ_MET)[1]}</th>${Array.from({ length: mE }, (_, i) => `<th>${MES3[i]}${i + 1 === mE ? '*' : ''}</th>`).join('')}<th>YTD</th></tr></thead><tbody>${body}</tbody>`;
+    tb.querySelectorAll('tr[data-z]').forEach(tr => { tr.onclick = () => { const z = tr.dataset.z; VZOPEN.has(z) ? VZOPEN.delete(z) : VZOPEN.add(z); renderVzEvo(); }; });
+    $('vzNote').textContent = `Mes = mes de la tasación · ventas = UU netas de NC de la zona o sucursal · clic en una zona para abrir sus sucursales · ${VZ.size ? 'zonas elegidas en el segmentador' : 'todas las zonas con tasaciones'} · respeta Año y Mes (* = mes en curso)`;
+  }
+  function renderVpp() { const G = CORE.vppGestion(MODEL, vzF()); renderVppX('vpp', G); if (G.hasData && G.has.cur) { renderVppSub(G); renderVppLog(G); } try { renderVppPen(); } catch (e) { console.error(e); } try { renderVzEvo(); } catch (e) { console.error('vzEvo', e); } try { vzBars(); } catch (e) { console.error('vzBars', e); } }
   // ---- VPP · subasta (Categoría Cliente = "Oferta en vivo", Manuel 16-10) ----
   // Comprado = Etapa Oportunidad de compra "Revisión documental" o "Comprado" (= VPP). Mismo período y corte que la vista (mes en curso al día).
   const VSB_RE = /subasta|oferta en vivo/i;
