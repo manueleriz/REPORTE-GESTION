@@ -2138,10 +2138,16 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
         </div>
       </div>
       <div class="panel">
-        <div class="panel-h"><h2 id="mgeTitle">Evolutivo Margen 1</h2><div class="legend" id="mgeLeg"></div></div>
+        <div class="panel-h"><h2 id="mgeTitle">Evolutivo Margen 1</h2><div class="legend" id="mgeLeg"></div><div class="spacer" style="flex:1"></div><div class="seg" id="mgeAA" title="Comparar cada mes con el año anterior"></div></div>
         <div class="chart-box"><div id="mgeChart"></div></div>
         <div class="tbl-wrap" style="max-height:none;margin-top:6px"><table id="mgeTbl" class="stbl cmp"></table></div>
         <div class="note" id="mgeNote" style="margin-top:6px"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h2 id="mg3eTitle">Evolutivo Margen 3</h2><div class="legend" id="mg3eLeg"></div><div class="spacer" style="flex:1"></div><div class="seg" id="mg3eAA" title="Comparar cada mes con el año anterior"></div></div>
+        <div class="chart-box"><div id="mg3eChart"></div></div>
+        <div class="tbl-wrap" style="max-height:none;margin-top:6px"><table id="mg3eTbl" class="stbl cmp"></table></div>
+        <div class="note" id="mg3eNote" style="margin-top:6px"></div>
       </div>
       <div class="panel">
         <div class="panel-h"><h2>Detalle</h2><div class="spacer" style="flex:1"></div>
@@ -11140,53 +11146,90 @@ kcard(`${fInt(nS)} <span style="font-size:14px" class="muted">${pc(nS, L.length)
         `<tr class="tot"><td style="text-align:left" colspan="7"><b>Total · ${fInt(T.n)} UU</b></td><td class="num" title="Promedio ponderado: Σ Margen 1 ÷ Σ precio de venta"><b>${pct(T.pv1 ? T.m1 / T.pv1 : null)}</b></td><td></td></tr>`
         : '<tr><td colspan="9" class="muted" style="padding:16px">Sin ventas de UU Test Car en el período</td></tr>') + '</tbody>';
   }
-  function renderMgnEvo() {
-    const box = $('mgeChart'); if (!box) return;
-    const y = STATE.y, mEnd = STATE.m, MS = [];
-    for (let m = 1; m <= mEnd; m++) { const d = m === mEnd ? STATE.d : 31, R = CORE.margen(MODEL, { ...STATE, y, m, d }, 'mes'); MS.push({ m, cur: m === mEnd, T: R.T || {} }); }
-    const Y = MS.reduce((t, o) => { t.mg += o.T.mg || 0; t.nMg += o.T.nMg || 0; t.mgp += o.T.mgp || 0; t.uu += o.T.uu || 0; return t; }, { mg: 0, nMg: 0, mgp: 0, uu: 0 });
-    const YA = { mg: 0, nMg: 0, mgp: 0, uu: 0 }, MA0 = [];
-    for (let m = 1; m <= mEnd; m++) { const d = m === mEnd ? STATE.d : 31, T0 = (CORE.margen(MODEL, { ...STATE, y: y - 1, m, d }, 'mes').T) || {}; YA.mg += T0.mg || 0; YA.nMg += T0.nMg || 0; YA.mgp += T0.mgp || 0; YA.uu += T0.uu || 0; if ((T0.uu || 0) > 0 && !(T0.nMg > 0)) MA0.push(MES3[m - 1]); }
-    const YC = MS.filter(o => !o.cur).reduce((t, o) => { t.mg += o.T.mg || 0; t.nMg += o.T.nMg || 0; t.mgp += o.T.mgp || 0; t.uu += o.T.uu || 0; return t; }, { mg: 0, nMg: 0, mgp: 0, uu: 0 });
-    const pc = o => o.nMg ? o.mgp / o.nMg : null, mm1 = v => nf1.format(v / 1e6), cB = 'var(--s-meta)', cL = '#e0a100';
-    const Sx = (window.SUMSEL && window.SUMSEL.size) ? MS.filter(o => window.SUMSEL.has(o.m)).reduce((t, o) => { t.mg += o.T.mg || 0; t.nMg += o.T.nMg || 0; t.mgp += o.T.mgp || 0; t.uu += o.T.uu || 0; return t; }, { mg: 0, nMg: 0, mgp: 0, uu: 0 }) : null;   // SUM_SEL
-    const G = MS.map(o => ({ l: MES3[o.m - 1] + (o.cur ? '*' : ''), mg: o.T.mg || 0, p: pc(o.T), n: o.T.nMg || 0, uu: o.T.uu || 0 })).concat(Sx ? [{ l: window.sumSelLbl(), mg: Sx.mg, p: pc(Sx), n: Sx.nMg, uu: Sx.uu, ytd: true, sx: true }] : []).concat([{ l: `YTD`, mg: Y.mg, p: pc(Y), n: Y.nMg, uu: Y.uu, ytd: true }, { l: `YTD ${y - 1}`, mg: YA.mg, p: pc(YA), n: YA.nMg, uu: YA.uu, ytd: true, aa: true }]);
-    const YM = Math.max(1, Math.abs(Y.mg), Math.abs(YA.mg)), cA = '#a3adb8';
-    $('mgeTitle').textContent = `Evolutivo Margen 1 · ${y} · MM$ y %`;
-    $('mgeLeg').innerHTML = `<span><i style="background:${cB}"></i>MG1 (MM$)</span><span><svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${cL}" stroke-width="2.5"/><circle cx="11" cy="6" r="3.5" fill="${cL}"/></svg>MG1 %</span><span><i style="background:var(--s-proy)"></i>YTD ${y}</span><span><i style="background:${cA}"></i>YTD ${y - 1} a la misma fecha</span>`;
+  // MG_EVO_AA (Manuel 19-12): evolutivo de Margen 1 y de Margen 3 (Mg3 = Margen de Contribución de Llaima), con opción de comparar cada mes con el año anterior
+  const MGE_AA = { mge: false, mg3e: false };
+  const MGE_CFG = {
+    mge: { nm: 'Margen 1', sh: 'MG1', v: 'mg', n: 'nMg', p: 'mgp', def: 'MG1 = Margen 1 de Llaima de las UU facturadas (netas de NC) de cada mes · MG1 % = promedio del Margen 1 % de esas UU' },
+    mg3e: { nm: 'Margen 3', sh: 'MG3', v: 'mc', n: 'nMc', p: 'mcp', def: 'MG3 = Margen 3 (Margen de Contribución) de Llaima de las UU facturadas (netas de NC) de cada mes · MG3 % = promedio del Margen de Contribución % de esas UU' } };
+  function renderMgEvoX(id) {
+    const box = $(id + 'Chart'); if (!box) return;
+    const C = MGE_CFG[id], AA = MGE_AA[id], y = STATE.y, mEnd = STATE.m, dOf = m => m === mEnd ? STATE.d : 31;
+    const tOf = (yy, m) => (CORE.margen(MODEL, { ...STATE, y: yy, m, d: dOf(m) }, 'mes').T) || {};
+    const one = T => ({ v: T[C.v] || 0, n: T[C.n] || 0, p: T[C.p] || 0, uu: T.uu || 0 });
+    const sum = L => L.reduce((t, o) => { t.v += o.v; t.n += o.n; t.p += o.p; t.uu += o.uu; return t; }, { v: 0, n: 0, p: 0, uu: 0 });
+    const MC = [], MA = [], A0 = [];
+    for (let m = 1; m <= mEnd; m++) { MC.push({ m, cur: m === mEnd, ...one(tOf(y, m)) }); const a = one(tOf(y - 1, m)); MA.push({ m, ...a }); if (a.uu > 0 && !(a.n > 0)) A0.push(MES3[m - 1]); }
+    const SX = window.SUMSEL && window.SUMSEL.size ? window.SUMSEL : null;
+    const YC = sum(MC), YA = sum(MA), YCc = sum(MC.filter(o => !o.cur));
+    const SC = SX ? sum(MC.filter(o => SX.has(o.m))) : null, SA = SX ? sum(MA.filter(o => SX.has(o.m))) : null;
+    const pc = o => o && o.n ? o.p / o.n : null, mm1 = v => nf1.format(v / 1e6), cB = 'var(--s-meta)', cL = '#e0a100', cA = '#a3adb8';
+    // grupos (columnas): meses, Σ, YTD; sin comparar se agrega YTD del año anterior como columna propia
+    const G = MC.map((o, i) => ({ l: MES3[o.m - 1] + (o.cur ? '*' : ''), c: o, a: MA[i] }));
+    if (SC) G.push({ l: window.sumSelLbl(), c: SC, a: SA, agg: true, sx: true });
+    G.push({ l: AA ? `YTD` : `YTD ${y}`, c: YC, a: YA, agg: true, ytd: true });
+    if (!AA) G.push({ l: `YTD ${y - 1}`, c: YA, agg: true, ytd: true, aa: true });
+    const nM = MC.length;
+    $(id + 'Title').textContent = `Evolutivo ${C.nm} · ${y}${AA ? ` vs ${y - 1}` : ''} · MM$ y %`;
+    const ln = (c, dash) => `<svg width="22" height="12"><line x1="0" y1="6" x2="22" y2="6" stroke="${c}" stroke-width="2.5" ${dash ? 'stroke-dasharray="4 3"' : ''}/><circle cx="11" cy="6" r="3.5" fill="${c}"/></svg>`;
+    $(id + 'Leg').innerHTML = AA
+      ? `<span><i style="background:${cB}"></i>${C.sh} ${y} (MM$)</span><span><i style="background:${cA}"></i>${C.sh} ${y - 1} (MM$)</span><span>${ln(cL)}${C.sh} % ${y}</span><span>${ln(cA, 1)}${C.sh} % ${y - 1}</span>`
+      : `<span><i style="background:${cB}"></i>${C.sh} (MM$)</span><span>${ln(cL)}${C.sh} %</span><span><i style="background:var(--s-proy)"></i>YTD ${y}</span><span><i style="background:${cA}"></i>YTD ${y - 1} a la misma fecha</span>`;
+    const tg = $(id + 'AA'); if (tg) { tg.innerHTML = `<button data-v="0" class="${AA ? '' : 'on'}">${y}</button><button data-v="1" class="${AA ? 'on' : ''}" title="Cada mes junto al mismo mes del año anterior">vs ${y - 1}</button>`;
+      tg.onclick = e => { const b = e.target.closest('button'); if (!b) return; MGE_AA[id] = b.dataset.v === '1'; renderMgEvoX(id); }; }
     const W = Math.max(box.clientWidth || 800, 320), H = 300, mg = { t: 24, r: 46, b: 30, l: 50 }, iw = W - mg.l - mg.r, ih = H - mg.t - mg.b, base = mg.t + ih;
-    // barras: el YTD va en su propia escala (acumulado) para no aplastar los meses; se rotula con su valor
-    const GM = G.filter(o => !o.ytd), mx = Math.max(1, ...GM.map(o => Math.abs(o.mg))), mn = Math.min(0, ...GM.map(o => o.mg)), y0 = v => mg.t + ih * 0.36 + (mx - v) / (mx - mn) * ih * 0.6;
-    const ps = G.filter(o => o.p != null).map(o => o.p), p0 = Math.min(...ps) - 1, p1 = Math.max(...ps) + 1;
-    const ypl = v => mg.t + 6 + (1 - (v - p0) / (p1 - p0 || 1)) * ih * 0.26;   // línea en la franja superior; barras abajo
-    const gw = iw / G.length, bw = Math.min(40, gw * 0.55), X = i => mg.l + gw * i + gw / 2;
+    const mVals = G.filter(g => !g.agg).flatMap(g => AA ? [g.c.v, g.a.v] : [g.c.v]);
+    const mx = Math.max(1, ...mVals.map(Math.abs)), mn = Math.min(0, ...mVals), y0 = v => mg.t + ih * 0.36 + (mx - v) / (mx - mn) * ih * 0.6;
+    const YM = Math.max(1, ...G.filter(g => g.agg).flatMap(g => [Math.abs(g.c.v), AA && g.a ? Math.abs(g.a.v) : 0]));
+    const ps = G.flatMap(g => [pc(g.c), AA ? pc(g.a) : null]).filter(v => v != null), p0 = Math.min(...ps) - 1, p1 = Math.max(...ps) + 1;
+    const ypl = v => mg.t + 6 + (1 - (v - p0) / (p1 - p0 || 1)) * ih * 0.26;
+    const gw = iw / G.length, X = i => mg.l + gw * i + gw / 2, bw = Math.min(AA ? 22 : 40, gw * (AA ? 0.36 : 0.55));
     let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
     for (const t of niceTicks(mx)) if (t >= mn) s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${y0(t)}" y2="${y0(t)}" stroke="var(--line)" ${t ? 'stroke-dasharray="2 4"' : ''}/><text x="${mg.l - 6}" y="${y0(t) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink-3)">${mm1(t)}</text>`;
     s += `<line x1="${mg.l}" x2="${W - mg.r}" y1="${y0(0)}" y2="${y0(0)}" stroke="var(--ink-3)"/>`;
-    s += `<line x1="${mg.l + gw * GM.length}" x2="${mg.l + gw * GM.length}" y1="${mg.t}" y2="${base}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
-    G.forEach((o, i) => { const cx = X(i);
-      if (o.ytd) { const hh = Math.max(1, ih * 0.45 * Math.abs(o.mg) / YM), yb = o.mg >= 0 ? y0(0) - hh : y0(0); s += `<rect x="${cx - bw / 2}" y="${yb}" width="${bw}" height="${hh}" fill="${o.aa ? cA : 'var(--s-proy)'}"/><text x="${cx}" y="${(o.mg >= 0 ? yb : yb + hh) - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${mm1(o.mg)}</text>`; }
-      else { const a = y0(Math.max(0, o.mg)), b = y0(Math.min(0, o.mg)); s += `<rect x="${cx - bw / 2}" y="${a}" width="${bw}" height="${Math.max(1, b - a)}" fill="${o.mg < 0 ? 'var(--bad)' : cB}"/><text x="${cx}" y="${(o.mg >= 0 ? a : b + 12) - (o.mg >= 0 ? 5 : 0)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${mm1(o.mg)}</text>`; }
-      s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="${o.ytd ? 700 : 400}">${o.l}</text>`; });
-    const pts = G.map((o, i) => o.p == null ? null : [X(i), ypl(o.p)]);
-    const ln = pts.slice(0, GM.length).filter(Boolean); if (ln.length > 1) s += `<path d="${smoothPath(ln)}" fill="none" stroke="${cL}" stroke-width="2.5"/>`;
-    pts.forEach((pt, i) => { if (!pt) return; s += `<circle cx="${pt[0]}" cy="${pt[1]}" r="${G[i].ytd ? 5 : 3.5}" fill="${cL}"/><text x="${pt[0]}" y="${pt[1] - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${cL}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${nf1.format(G[i].p)} %</text>`; });
-    s += `<text x="${W - mg.r + 6}" y="${mg.t + 8}" font-size="10" fill="${cL}">MG1 %</text>`;
-    G.forEach((o, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
+    s += `<line x1="${mg.l + gw * nM}" x2="${mg.l + gw * nM}" y1="${mg.t}" y2="${base}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+    const bar = (cx, v, col, agg, fs) => { if (agg) { const hh = Math.max(1, ih * 0.45 * Math.abs(v) / YM), yb = v >= 0 ? y0(0) - hh : y0(0);
+        return `<rect x="${cx - bw / 2}" y="${yb}" width="${bw}" height="${hh}" fill="${col}"/><text x="${cx}" y="${(v >= 0 ? yb : yb + hh) - 5}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="var(--ink)">${mm1(v)}</text>`; }
+      const a = y0(Math.max(0, v)), b = y0(Math.min(0, v));
+      return `<rect x="${cx - bw / 2}" y="${a}" width="${bw}" height="${Math.max(1, b - a)}" fill="${v < 0 ? 'var(--bad)' : col}"/><text x="${cx}" y="${(v >= 0 ? a : b + 12) - (v >= 0 ? 5 : 0)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="var(--ink)">${mm1(v)}</text>`; };
+    G.forEach((g, i) => { const cx = X(i);
+      if (AA) { s += bar(cx - bw / 2 - 1, g.c.v, g.agg ? 'var(--s-proy)' : cB, g.agg, 9.5) + (g.a.n || g.a.v ? bar(cx + bw / 2 + 1, g.a.v, cA, g.agg, 9.5) : ''); }
+      else s += bar(cx, g.c.v, g.aa ? cA : g.agg ? 'var(--s-proy)' : cB, g.agg, g.agg ? 11 : 10.5);
+      s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" font-size="11" fill="var(--ink)" font-weight="${g.agg ? 700 : 400}">${g.l}</text>`; });
+    const serie = (k, col, dash) => { const pts = G.map((g, i) => { const o = k === 'a' ? g.a : g.c; const v = o ? pc(o) : null; return v == null ? null : [X(i), ypl(v), g.agg, v]; });
+      const L = pts.slice(0, nM).filter(Boolean); let r = L.length > 1 ? `<path d="${smoothPath(L.map(q => [q[0], q[1]]))}" fill="none" stroke="${col}" stroke-width="2.4" ${dash ? 'stroke-dasharray="5 4"' : ''}/>` : '';
+      pts.forEach(q => { if (!q) return; r += `<circle cx="${q[0]}" cy="${q[1]}" r="${q[2] ? 5 : 3.5}" fill="${col}"/><text x="${q[0]}" y="${k === 'a' ? q[1] + 15 : q[1] - 8}" text-anchor="middle" font-size="10" font-weight="700" fill="${col}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${nf1.format(q[3])} %</text>`; }); return r; };
+    if (AA) s += serie('a', cA, 1);
+    s += serie('c', cL);
+    s += `<text x="${W - mg.r + 6}" y="${mg.t + 8}" font-size="10" fill="${cL}">${C.sh} %</text>`;
+    G.forEach((g, i) => { s += `<rect x="${mg.l + gw * i}" y="${mg.t}" width="${gw}" height="${ih}" fill="transparent" class="hit" data-i="${i}"/>`; });
     box.innerHTML = s + '</svg>';
-    box.querySelectorAll('.hit').forEach(el => { const o = G[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${o.sx ? o.l + ' ' + y : o.ytd ? `YTD ${o.aa ? y - 1 : y} · enero a ${MESES[mEnd - 1]} al día ${STATE.d}` : o.l.replace('*', '') + ' ' + y}</div><div class="r"><span>MG1</span><b class="num">${mm1(o.mg)} MM$</b></div><div class="r"><span>MG1 %</span><b class="num">${o.p == null ? '—' : nf1.format(o.p) + ' %'}</b></div><div class="r"><span>UU con margen</span><b class="num">${fInt(o.n)}</b></div><div class="r"><span>MG1 / UU</span><b class="num">${o.n ? fInt(Math.round(o.mg / o.n / 1000)) + ' M$' : '—'}</b></div>`); el.onmouseleave = () => tipOff(); });
-    const td = (v, b) => `<td${b ? ' style="font-weight:700"' : ''}>${v}</td>`, GA = G[G.length - 1], GY = G[G.length - 2];
-    const vr = (a, b) => b ? `<td style="font-weight:700"><span class="${a >= b ? 'pos' : 'neg'}">${fSignedPct(a / b - 1)}</span></td>` : '<td class="muted">—</td>';
-    const vpp = (a, b) => a == null || b == null ? '<td class="muted">—</td>' : `<td style="font-weight:700"><span class="${a >= b ? 'pos' : 'neg'}">${a - b >= 0 ? '+' : ''}${nf1.format(a - b)} pp</span></td>`;
-    const pu = o => o.n ? o.mg / o.n : null;
-    $('mgeTbl').innerHTML = `<thead><tr><th style="text-align:left">${y}</th>${G.map(o => `<th>${o.sx ? o.l : o.aa ? `YTD ${y - 1}` : o.ytd ? `YTD ${y}` : o.l}</th>`).join('')}<th title="YTD ${y} vs YTD ${y - 1} a la misma fecha">Var. vs ${y - 1}</th></tr></thead><tbody>` +
-      `<tr><td style="text-align:left">UU facturadas netas</td>${G.map(o => td(fInt(o.uu), o.ytd)).join('')}${vr(GY.uu, GA.uu)}</tr>` +
-      `<tr><td style="text-align:left">UU con margen</td>${G.map(o => td(fInt(o.n), o.ytd)).join('')}${vr(GY.n, GA.n)}</tr>` +
-      `<tr><td style="text-align:left"><b>MG1 (MM$)</b></td>${G.map(o => td(`<span class="${o.mg < 0 ? 'neg' : ''}">${mm1(o.mg)}</span>`, true)).join('')}${vr(GY.mg, GA.mg)}</tr>` +
-      `<tr><td style="text-align:left">MG1 / UU (M$)</td>${G.map(o => td(o.n ? fInt(Math.round(o.mg / o.n / 1000)) : '—', o.ytd)).join('')}${vr(pu(GY) || 0, pu(GA))}</tr>` +
-      `<tr><td style="text-align:left"><b>MG1 %</b></td>${G.map(o => td(o.p == null ? '—' : `<b>${nf1.format(o.p)} %</b>`, true)).join('')}${vpp(GY.p, GA.p)}</tr></tbody>`;
-    $('mgeNote').textContent = `MG1 = Margen 1 de Llaima de las UU facturadas (netas de NC) de cada mes · MG1 % = promedio del Margen 1 % de esas UU · YTD = enero a ${MESES[mEnd - 1]} al día ${STATE.d} (sin el mes en curso: ${mm1(YC.mg)} MM$ · ${pc(YC) == null ? '—' : nf1.format(pc(YC)) + ' %'}) · YTD ${y - 1} = mismo período del año anterior (enero a ${MESES[mEnd - 1]} al día ${STATE.d} de ${y - 1})${MA0.length ? ` · ojo: en ${y - 1} no hay margen de Llaima para ${MA0.join(', ')} (UU sin margen: el MG1 de ${y - 1} queda subestimado; el MG1 % sólo considera UU con margen)` : ''} · * mes en curso · respeta los filtros de zona, sucursal y vendedor`;
+    const tip = (o, l) => `<div class="r"><span>${l} ${C.sh}</span><b class="num">${mm1(o.v)} MM$ · ${pc(o) == null ? '—' : nf1.format(pc(o)) + ' %'}</b></div><div class="r"><span>UU con margen</span><b class="num">${fInt(o.n)}</b></div>`;
+    box.querySelectorAll('.hit').forEach(el => { const g = G[+el.dataset.i]; el.onmousemove = ev => tipAt(ev, `<div class="h">${g.ytd ? `YTD · enero a ${MESES[mEnd - 1]} al día ${STATE.d}` : g.sx ? g.l : MESES[g.c.m - 1] + (g.c.cur ? ` al día ${STATE.d}` : '')}</div>` + (g.aa ? tip(g.c, String(y - 1)) : tip(g.c, String(y)) + (AA || !g.agg ? tip(g.a, String(y - 1)) : ''))); el.onmouseleave = () => tipOff(); });
+    // tabla
+    const td = (v, b) => `<td${b ? ' style="font-weight:700"' : ''}>${v}</td>`, pu = o => o.n ? o.v / o.n : null;
+    const fM = o => `<span class="${o.v < 0 ? 'neg' : ''}">${mm1(o.v)}</span>`, fP = o => pc(o) == null ? '—' : `${nf1.format(pc(o))} %`;
+    const vr = (a, b) => b ? `<span class="${a >= b ? 'pos' : 'neg'}">${fSignedPct(a / b - 1)}</span>` : '—';
+    const vpp = (a, b) => a == null || b == null ? '—' : `<span class="${a >= b ? 'pos' : 'neg'}">${a - b >= 0 ? '+' : ''}${nf1.format(a - b)} pp</span>`;
+    const row = (lbl, f, b) => `<tr><td style="text-align:left">${b ? `<b>${lbl}</b>` : lbl}</td>${G.map(g => td(f(g), b || g.agg)).join('')}</tr>`;
+    if (AA) {
+      $(id + 'Tbl').innerHTML = `<thead><tr><th style="text-align:left">${y} vs ${y - 1}</th>${G.map(g => `<th>${g.l}</th>`).join('')}</tr></thead><tbody>` +
+        row(`UU facturadas netas ${y}`, g => fInt(g.c.uu)) + row(`UU facturadas netas ${y - 1}`, g => fInt(g.a.uu)) +
+        row(`UU con margen ${y}`, g => fInt(g.c.n)) + row(`UU con margen ${y - 1}`, g => fInt(g.a.n)) +
+        row(`${C.sh} ${y} (MM$)`, g => fM(g.c), 1) + row(`${C.sh} ${y - 1} (MM$)`, g => fM(g.a)) + row(`Var. ${C.sh} vs ${y - 1}`, g => vr(g.c.v, g.a.v)) +
+        row(`${C.sh} / UU ${y} (M$)`, g => g.c.n ? fInt(Math.round(g.c.v / g.c.n / 1000)) : '—') + row(`${C.sh} / UU ${y - 1} (M$)`, g => g.a.n ? fInt(Math.round(g.a.v / g.a.n / 1000)) : '—') +
+        row(`${C.sh} % ${y}`, g => `<b>${fP(g.c)}</b>`, 1) + row(`${C.sh} % ${y - 1}`, g => fP(g.a)) + row(`Var. ${C.sh} % (pp)`, g => vpp(pc(g.c), pc(g.a))) + `</tbody>`;
+    } else {
+      const GY = G.find(g => g.ytd && !g.aa), GA = G.find(g => g.aa), vt = (a, b) => `<td style="font-weight:700">${vr(a, b)}</td>`;
+      $(id + 'Tbl').innerHTML = `<thead><tr><th style="text-align:left">${y}</th>${G.map(g => `<th>${g.l}</th>`).join('')}<th title="YTD ${y} vs YTD ${y - 1} a la misma fecha">Var. vs ${y - 1}</th></tr></thead><tbody>` +
+        `<tr><td style="text-align:left">UU facturadas netas</td>${G.map(g => td(fInt(g.c.uu), g.agg)).join('')}${vt(GY.c.uu, GA.c.uu)}</tr>` +
+        `<tr><td style="text-align:left">UU con margen</td>${G.map(g => td(fInt(g.c.n), g.agg)).join('')}${vt(GY.c.n, GA.c.n)}</tr>` +
+        `<tr><td style="text-align:left"><b>${C.sh} (MM$)</b></td>${G.map(g => td(fM(g.c), true)).join('')}${vt(GY.c.v, GA.c.v)}</tr>` +
+        `<tr><td style="text-align:left">${C.sh} / UU (M$)</td>${G.map(g => td(g.c.n ? fInt(Math.round(g.c.v / g.c.n / 1000)) : '—', g.agg)).join('')}${vt(pu(GY.c) || 0, pu(GA.c))}</tr>` +
+        `<tr><td style="text-align:left"><b>${C.sh} %</b></td>${G.map(g => td(`<b>${fP(g.c)}</b>`, true)).join('')}<td style="font-weight:700">${vpp(pc(GY.c), pc(GA.c))}</td></tr></tbody>`;
+    }
+    $(id + 'Note').textContent = `${C.def} · YTD = enero a ${MESES[mEnd - 1]} al día ${STATE.d} (sin el mes en curso: ${mm1(YCc.v)} MM$ · ${pc(YCc) == null ? '—' : nf1.format(pc(YCc)) + ' %'}) · ${y - 1} = mismos meses del año anterior (${MESES[mEnd - 1]} al día ${STATE.d})${A0.length ? ` · ojo: en ${y - 1} no hay margen de Llaima para ${A0.join(', ')} (UU sin margen: el ${C.sh} de ${y - 1} queda subestimado; el ${C.sh} % sólo considera UU con margen)` : ''} · * mes en curso · respeta los filtros de zona, sucursal y vendedor`;
   }
+  function renderMgnEvo() { renderMgEvoX('mge'); try { renderMgEvoX('mg3e'); } catch (e) { console.error('mg3e', e); } }
   function renderMgn() {
     try { renderMgnEvo(); } catch (e) { console.error(e); }
     const M = CORE.margen(MODEL, STATE, XMODE.mgn), T = M.T;
