@@ -17068,6 +17068,8 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const nrm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const NOEJ = /carla hernandez|felipe choapa|melannie|gabriela rios/;
+  /* ORG_FUERA (Manuel 21-12): ya no pertenecen a la sucursal; agregar aquí por RUT */
+  const FUERA = new Set(['17988309-0', '18773365-0', '17433273-8', '17332430-8', '26089759-4', '19797879-1', '16897853-7', '20115740-4', '18475216-6', '9650887-5']);
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const fmt = n => Number(n || 0).toLocaleString('es-CL');
   const ymd = k => k ? String(k).slice(6, 8) + '-' + String(k).slice(4, 6) + '-' + String(k).slice(0, 4) : '';
@@ -17089,14 +17091,14 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
     const okF = s => (!STATE.zona || fIn2(STATE.zona, s.zona)) && (!STATE.jefe || fIn2(STATE.jefe, s.jefe)) && (!STATE.ciudad || fIn2(STATE.ciudad, s.ciudad)) && (!STATE.suc || fIn2(STATE.suc, s.id));
     const VV = MODEL.vendedores || {}, VN = MODEL.vendNames || {};
     const bySuc = {};
-    for (const [rut, v] of Object.entries(VV)) { if (!v || v.considerar === false || NOEJ.test(nrm(v.nombre))) continue;
+    for (const [rut, v] of Object.entries(VV)) { if (!v || v.considerar === false || FUERA.has(rut) || NOEJ.test(nrm(v.nombre))) continue;
       (bySuc[v.suc] || (bySuc[v.suc] = [])).push({ rut, n: v.nombre || rut, meta: v.meta || 0, ing: v.ing, egr: v.egr, out: !!(v.egr && v.egr < hoyK) }); }
     // ventas netas del período (facturas − NC) por vendedor y sucursal
     const fv = {}, fs = {};
     for (const r of MODEL.sales || []) { if (!inP(r.y, r.m, r.d)) continue; fs[r.s] = (fs[r.s] || 0) + r.g; if (r.v) { const k = r.s + '|' + r.v; fv[k] = (fv[k] || 0) + r.g; } }
     // vendedores con ventas en la sucursal que no están en la ficha
     for (const k of Object.keys(fv)) { const [s, rut] = k.split('|'); const L = bySuc[s] || (bySuc[s] = []); if (L.some(x => x.rut === rut)) continue;
-      const v = VV[rut], n = (v && v.nombre) || VN[rut] || rut; if ((v && v.considerar === false) || NOEJ.test(nrm(n))) continue; L.push({ rut, n, meta: 0, sinFicha: !v, otra: v && v.suc }); }
+      const v = VV[rut], n = (v && v.nombre) || VN[rut] || rut; if ((v && v.considerar === false) || FUERA.has(rut) || NOEJ.test(nrm(n))) continue; L.push({ rut, n, meta: 0, sinFicha: !v, otra: v && v.suc }); }
     const sucs = (MODEL.sucursales || []).filter(s => s.jefe !== 'CERRADO' && okF(s) && ((bySuc[s.id] || []).length || (s.jefe && s.jefe !== 'Sin jefe')));
     const Z = new Map();
     for (const s of sucs) { const z = s.zona || 'Sin zona'; if (!Z.has(z)) Z.set(z, new Map()); const JM = Z.get(z), dj = dirRow(s), j = s.jefe && s.jefe !== 'Sin jefe' ? s.jefe : dj && dj[2] ? 'D:' + dj[2] + ' ' + dj[3] : 'Sin jefe asignado';
