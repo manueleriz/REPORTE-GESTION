@@ -1304,7 +1304,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
     <div id="tabOrg" hidden>
       <div class="panel">
         <div class="panel-h"><h2>Organigrama · zonas, jefes de sucursal y vendedores</h2><span class="note" id="orgNote"></span><div class="spacer" style="flex:1"></div>
-          <label style="font-size:12px"><input type="checkbox" id="orgEgr"> Mostrar egresados</label></div>
+          <label style="font-size:12px"><input type="checkbox" id="orgEgr"> Mostrar egresados</label><button type="button" class="csv-btn" id="orgXls" title="Descargar el organigrama en Excel (una fila por vendedor, con los filtros actuales)">⬇ Excel</button></div>
         <div id="orgBox"></div>
         <div id="orgDet" style="padding:0 14px 12px"></div>
       </div>
@@ -17116,7 +17116,7 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
     for (const s of sucs) { const z = s.zona || 'Sin zona'; if (!Z.has(z)) Z.set(z, new Map()); const JM = Z.get(z), dj = dirRow(s), j = s.jefe && s.jefe !== 'Sin jefe' ? s.jefe : dj && dj[2] ? 'D:' + dj[2] + ' ' + dj[3] : 'Sin jefe asignado';
       if (!JM.has(j)) JM.set(j, []); JM.get(j).push(s); }
     const per = STATE.per && STATE.per.length > 1 ? STATE.per.map(q => MES[q[1] - 1] + ' ' + String(q[0]).slice(2)).join(', ') : MES[STATE.m - 1] + ' ' + STATE.y;
-    let html = '', tv = 0, tj = 0, ts = 0;
+    let html = '', tv = 0, tj = 0, ts = 0; const XR = [];   // ORG_XLS: filas para Excel
     for (const [z, JM] of Z) {
       const all = [...JM.values()].flat(), dr = all.map(dirRow).filter(Boolean);
       const act = all.flatMap(s => (bySuc[s.id] || []).filter(v => !v.out && !v.otra)), mz = act.reduce((a, v) => a + v.meta, 0), vz = all.reduce((a, s) => a + (fs[s.id] || 0), 0);
@@ -17131,9 +17131,12 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
         for (const s of SS) {
           const L = (bySuc[s.id] || []).filter(v => EGR || !v.out).sort((a, b) => (a.out - b.out) || (!!a.otra - !!b.otra) || ((fv[s.id + '|' + b.rut] || 0) - (fv[s.id + '|' + a.rut] || 0)) || a.n.localeCompare(b.n));
           const nA = L.filter(v => !v.out && !v.otra).length, mS = L.filter(v => !v.out && !v.otra).reduce((a, v) => a + v.meta, 0);
+          const XB = [z, gz || '', sp || '', j === 'Sin jefe asignado' ? '' : jn, d && d[4] ? String(d[4]) : '', d && d[5] ? String(d[5]).toLowerCase() : '', s.id, s.ciudad || ''];
+          if (!L.length) XR.push([...XB, '', '', 'Sin vendedores en la ficha', '', fs[s.id] || 0]);
           html += `<div class="orgS"><div class="orgSh"><span class="orgSn">${esc(s.id)}</span><span style="font-size:11.5px;color:var(--ink-3)">${esc(s.ciudad || '')}</span><span class="orgSm">${nA} vend. · meta ${fmt(mS)} · <a data-od="S|${esc(s.id)}">${fmt(fs[s.id] || 0)}</a> UU</span></div>`;
           html += L.length ? `<ul class="orgV">${L.map(v => { const n = fv[s.id + '|' + v.rut] || 0, nuevo = v.ing && v.ing > hoyK - 300; // ~3 meses
             const tag = v.out ? `<span class="orgTag w">egresó ${ymd(v.egr)}</span>` : v.egr ? `<span class="orgTag w">egresa ${ymd(v.egr)}</span>` : v.otra ? `<span class="orgTag w">ficha en ${esc(v.otra)}</span>` : v.sinFicha ? `<span class="orgTag w">sin ficha</span>` : nuevo ? `<span class="orgTag">ingresó ${ymd(v.ing)}</span>` : '';
+            XR.push([...XB, v.n, v.rut, v.out ? 'Egresó ' + ymd(v.egr) : v.egr ? 'Egresa ' + ymd(v.egr) : v.otra ? 'Ficha en ' + v.otra : v.sinFicha ? 'Sin ficha' : nuevo ? 'Ingresó ' + ymd(v.ing) : 'Activo', v.meta || '', n]);
             return `<li class="${v.out ? 'orgOut' : ''}"><span>${esc(v.n)}</span>${tag}<span class="orgVm">${v.meta ? 'meta ' + fmt(v.meta) + ' · ' : ''}<a data-od="V|${esc(s.id)}|${esc(v.rut)}">${fmt(n)}</a> UU</span></li>`; }).join('')}</ul>` : '<div class="orgEmpty">Sin vendedores en la ficha</div>';
           html += '</div>';
         }
@@ -17142,6 +17145,10 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
       html += '</div></section>';
     }
     box.innerHTML = html || '<div class="orgEmpty">No hay sucursales con los filtros elegidos.</div>';
+    { const bx = document.getElementById('orgXls'); if (bx) bx.onclick = () => { if (!window.__xlsxDl) return;
+        const H = ['Zona', 'Gerente zonal', 'Supervisor', 'Jefe de sucursal', 'Teléfono jefe', 'Correo jefe', 'Sucursal', 'Ciudad', 'Vendedor', 'RUT', 'Estado', 'Meta mensual UU', 'UU netas ' + per];
+        const t = new Date(), st = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+        window.__xlsxDl(('Organigrama ' + (STATE.zona ? String(STATE.zona).replace(/\|/g, ' + ') + ' ' : '') + st).replace(/[\\/:*?"<>|]/g, '') + '.xlsx', 'Organigrama', H, XR, [14, 18, 18, 22, 13, 30, 15, 12, 38, 12, 18, 10, 12]); }; }
     const note = document.getElementById('orgNote');
     if (note) note.textContent = `${Z.size} zonas · ${tj} jefes · ${ts} sucursales · ${tv} vendedores activos · UU netas (facturas − NC) de ${per}${STATE.per ? '' : ' al día ' + STATE.d} · pincha una cifra para ver el detalle`;
     const det = document.getElementById('orgDet');
