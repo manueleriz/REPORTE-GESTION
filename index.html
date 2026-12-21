@@ -1191,6 +1191,7 @@ html.sp-on,html.sp-on body{overflow:hidden!important;max-width:100vw}
     </div>
     <div id="tabNvpp" hidden>
       <div class="panel" id="nvpFlt"><div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px;min-width:52px">Zona</span><div class="seg" id="nvpFZon" style="flex-wrap:wrap"></div></div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px;min-width:52px">Ciudad</span><div class="seg" id="nvpFCiu" style="flex-wrap:wrap"></div></div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px;min-width:52px">Marca</span><div class="seg" id="nvpFMar" style="flex-wrap:wrap"></div></div>
           <div class="note" id="nvpFNote" style="padding:0"></div></div></div>
@@ -5408,7 +5409,8 @@ const CORE = (() => {
   function vppNuevos(model, f, flt) {   // flt (opcional, Manuel 19-10): { ciu: Set de ciudades, mar: Set de marcas } · vacío = todas
     const N = model.nuevos, V = (N && N.vpp) || [];
     if (!V.length) return { hasData: false };
-    const okR = nRegOk(f), RN = Object.fromEntries(NREG_ALL);
+    const ZS = flt && flt.zon && flt.zon.size ? flt.zon : null;   // NVP_ZONA
+    const okR = ZS ? new Set(nueZonas(N).filter(([z]) => ZS.has(z)).flatMap(([, ks]) => ks)) : nRegOk(f), RN = Object.fromEntries([...NREG_ALL, ...nueRegsAll(N).filter(([k]) => String(k).startsWith('R:'))]);
     const D = Math.min(f.d, dim(f.y, f.m));
     const mk = (y, m) => y * 100 + m, PL_ = perList(f) || [[f.y, f.m]], cur = mk(f.y, f.m), pm = mk(...perShift(f.y, f.m, PL_.length)), py = mk(f.y - 1, f.m);
     const SETS = { cur: new Set(PL_.map(q => mk(q[0], q[1]))), pm: new Set(PL_.map(q => mk(...perShift(q[0], q[1], PL_.length)))), py: new Set(PL_.map(q => mk(q[0] - 1, q[1]))) };
@@ -13983,7 +13985,7 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
       U.map(r => `<tr class="l2"><td style="text-align:left"><b>${esc(r.pat)}</b></td><td style="text-align:left">${esc(r.s)}</td><td style="text-align:left">${esc([r.ma, ((r.mo || '').startsWith((r.ma || '') + ' ') ? r.mo.slice(r.ma.length + 1) : r.mo), r.an].filter(Boolean).join(' '))}</td><td class="num">${r.d}-${r.m}</td><td class="num">${r.precio ? '$' + fInt(r.precio) : '—'}</td>` +
         `<td style="text-align:left">${esc(r.et || 'Sin oportunidad de compra')}${r.canc ? ' <b style="color:var(--bad)">· VPP cancelado</b>' : ''}</td><td style="text-align:left">${esc(r.cat || '—')}</td><td style="text-align:left">${esc(r.por)}</td></tr>`).join('') + '</tbody>';
   }
-  const NVF = { ciu: new Set(), mar: new Set() };   // filtro de la vista VPP nuevos (vacío = todas)
+  const NVF = { ciu: new Set(), mar: new Set(), zon: new Set() };   // filtro de la vista VPP nuevos (vacío = todas)
   function renderNvpFlt(G0) {
     const box = $('nvpFlt'); if (!box) return; box.hidden = !G0.hasData;
     if (!G0.hasData) return;
@@ -13991,13 +13993,17 @@ Cuando quede listo, dime en una línea que las consultas de este computador (${c
     const mar = [...new Set(G0.sucs.filter(o => !NVF.ciu.size || NVF.ciu.has(o.ciudad || 'Sin ciudad')).map(o => o.marca))].sort((a, b) => a.localeCompare(b));
     for (const k of [...NVF.mar]) if (!mar.includes(k)) NVF.mar.delete(k);
     const seg = (S, L) => `<button data-v="" class="${!S.size ? 'on' : ''}">Todas</button>` + L.map(v => `<button data-v="${esc(v)}" class="${S.has(v) ? 'on' : ''}">${esc(v)}</button>`).join('');
+    const NZ = (() => { const N = MODEL.nuevos, c = {}; for (const r of (N && N.vpp) || []) c[r.reg] = (c[r.reg] || 0) + 1; return CORE.nueZonas(N).filter(([, ks]) => ks.some(k => c[k])).map(([z]) => z); })();
+    for (const k of [...NVF.zon]) if (!NZ.includes(k)) NVF.zon.delete(k);
+    if ($('nvpFZon')) $('nvpFZon').innerHTML = seg(NVF.zon, NZ);
     $('nvpFCiu').innerHTML = seg(NVF.ciu, ciu); $('nvpFMar').innerHTML = seg(NVF.mar, mar);
     const on = S => e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v; if (!v) S.clear(); else S.has(v) ? S.delete(v) : S.add(v);
       NVOPEN.clear(); NVSB_OPEN_BY.nvp.clear(); VSB_CELLS.nvp = null; VSEL.nvp = null; renderNvpp(); };
     $('nvpFCiu').onclick = on(NVF.ciu); $('nvpFMar').onclick = on(NVF.mar);
-    $('nvpFNote').textContent = NVF.ciu.size || NVF.mar.size ? `Filtro aplicado a toda la vista (indicadores, gráfico y cuadros): ${NVF.ciu.size ? [...NVF.ciu].join(', ') : 'todas las ciudades'} · ${NVF.mar.size ? [...NVF.mar].join(', ') : 'todas las marcas'}` : 'Clic para elegir una o varias ciudades y marcas · aplica a toda la vista';
+    if ($('nvpFZon')) $('nvpFZon').onclick = e => { NVF.ciu.clear(); NVF.mar.clear(); on(NVF.zon)(e); };
+    $('nvpFNote').textContent = NVF.ciu.size || NVF.mar.size || NVF.zon.size ? `Filtro aplicado a toda la vista (indicadores, gráfico y cuadros): ${NVF.zon.size ? 'zona ' + [...NVF.zon].join(', ') + ' (manda sobre el filtro Zona) · ' : ''}${NVF.ciu.size ? [...NVF.ciu].join(', ') : 'todas las ciudades'} · ${NVF.mar.size ? [...NVF.mar].join(', ') : 'todas las marcas'}` : 'Clic para elegir una o varias zonas, ciudades y marcas · aplica a toda la vista';
   }
-  function renderNvpp() { const G0 = CORE.vppNuevos(MODEL, STATE); renderNvpFlt(G0);
+  function renderNvpp() { const G0 = CORE.vppNuevos(MODEL, STATE, NVF.zon.size ? { zon: NVF.zon } : undefined); renderNvpFlt(G0);
     const G = NVF.ciu.size || NVF.mar.size ? CORE.vppNuevos(MODEL, STATE, NVF) : G0;
     renderVppX('nvp', G); if (G.hasData && G.has.cur) renderVppSub(G, 'nvp'); }
   function alertsVpp() { return alertsVppX(CORE.vppGestion(MODEL, STATE)); }
@@ -16949,8 +16955,8 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
       for (const th of H) { const t = th.textContent.trim(); if (cc > lastM && TOTRE.test(t)) { if (first < 0) first = cc; const yy = (t.match(/(\d{2,4})\b/) || [])[1]; if (best < 0 && yMax && yy && +yy % 100 === yMax) best = cc; } cc += th.colSpan || 1; }
       totC = best >= 0 ? best : first; }
     bar(tb);
-    if (!SEL.size) return;
-    const selC = [...SEL].filter(m => cols[m]).sort((a, b) => a - b).map(m => cols[m].i); if (!selC.length) return;
+    // SUM_FIJA: la columna queda siempre; sin meses elegidos va vacía (—)
+    const selC0 = [...SEL].filter(m => cols[m]).sort((a, b) => a - b).map(m => cols[m].i), EMPTY = !selC0.length, selC = EMPTY ? [lastM] : selC0;
     const allC = Object.values(cols).map(o => o.i), W = width(hr), ins = (totC >= 0 ? totC : lastM) + 1;
     // filas del cuerpo
     const rows = [...tb.querySelectorAll(':scope > tbody > tr')].filter(tr => width(tr) === W && tr.children.length === W);
@@ -16994,9 +17000,10 @@ window.DIRF = [["Zona Santiago - V Region", "Stgo Movicenter", "101", "Metropoli
     for (const o of V) { if (o.u !== 'pp') continue;
       for (const a of PCT) { for (const b of PCT) { if (a === b) continue; if (fits(o, ci => a.m[ci] != null && b.m[ci] != null ? a.m[ci] - b.m[ci] : null, 3)) { o.kind = 'pp'; o.sum = a.sum != null && b.sum != null ? a.sum - b.sum : null; break; } } if (o.kind) break; } }
     // 4) promedios / medianas sin numerador: no se pueden sumar
+    if (EMPTY) V.forEach(o => { o.sum = null; });
     // insertar la columna
     for (const tr of thr) { const x = cellAt(tr, ins - 1);
-      if (tr === hr) { const th = document.createElement('th'); th.className = 'sumH'; th.textContent = window.sumSelLbl(); th.title = 'Suma de los meses elegidos en "Sumar meses" (los % se recalculan con las sumas)'; th.style.borderLeft = '2px solid var(--s-line)';
+      if (tr === hr) { const th = document.createElement('th'); th.className = 'sumH'; th.textContent = EMPTY ? 'Σ meses' : window.sumSelLbl(); th.title = EMPTY ? 'Elige meses en "Sumar meses" (arriba de la tabla) y aquí se suman' : 'Suma de los meses elegidos en "Sumar meses" (los % se recalculan con las sumas)'; th.style.borderLeft = '2px solid var(--s-line)';
         const ref = hr.children[selC[selC.length - 1]]; if (ref) th.style.textAlign = getComputedStyle(ref).textAlign; x.td.after(th); }
       else if (x && x.start + x.n - 1 >= ins - 1 && x.start + x.n - 1 > ins - 1) x.td.colSpan = x.n + 1; else if (x) { const th = document.createElement('th'); x.td.after(th); } }
     const byTr = new Map(); for (const o of V) { if (!byTr.has(o.tr)) byTr.set(o.tr, []); byTr.get(o.tr).push(o); }
